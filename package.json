@@ -1,0 +1,16 @@
+{
+  "name": "indrava-openapi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "OpenAPI 3 spec of the Indrava API",
+  "license": "MIT",
+  "scripts": {
+    "lint": "redocly lint openapi.json",
+    "yaml": "redocly bundle openapi.json --ext yaml -o openapi.yaml",
+    "docs": "redocly build-docs openapi.json -o docs/index.html",
+    "check": "npm run lint && npm run yaml && git diff --exit-code openapi.yaml"
+  },
+  "devDependencies": {
+    "@redocly/cli": "^2.0.0"
+  }
+}
