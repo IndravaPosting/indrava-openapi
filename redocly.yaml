@@ -8,4 +8,5 @@ rules:
   info-license: off
   info-license-strict: off
   security-defined: warn
+  no-mixed-number-range-constraints: off
   no-illogical-composition-keywords: off # `anyOf: [{}, null]` is how the generator says "anything, or nothing"
