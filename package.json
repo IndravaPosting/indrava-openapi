@@ -1,6 +1,6 @@
 {
   "name": "indrava-openapi",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "private": true,
   "description": "OpenAPI 3 spec of the Indrava API",
   "license": "MIT",
