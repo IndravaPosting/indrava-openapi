@@ -8238,7 +8238,6 @@ paths:
           $ref: '#/components/responses/E404'
         '429':
           $ref: '#/components/responses/E429'
-      security: []
   /channels:
     get:
       operationId: channels.list
@@ -10737,6 +10736,8 @@ paths:
                                 type: integer
                                 minimum: 0
                                 maximum: 60
+                              firstCommentPin:
+                                type: boolean
                               location:
                                 type: object
                                 properties:
@@ -10784,6 +10785,11 @@ paths:
                                 required:
                                   - shorten
                                 additionalProperties: false
+                              shortenToFit:
+                                type: string
+                                enum:
+                                  - ai
+                                  - trim
                             additionalProperties: false
                           retriable:
                             type: boolean
@@ -10849,6 +10855,36 @@ paths:
                       anyOf:
                         - type: string
                         - type: 'null'
+                    copy:
+                      anyOf:
+                        - type: object
+                          properties:
+                            headline:
+                              type: string
+                              maxLength: 1000
+                            body:
+                              type: string
+                              maxLength: 100000
+                            short:
+                              type: string
+                              maxLength: 5000
+                            title:
+                              type: string
+                              maxLength: 1000
+                            tags:
+                              maxItems: 100
+                              type: array
+                              items:
+                                type: string
+                                maxLength: 100
+                            link:
+                              type: string
+                              maxLength: 2000
+                            firstComment:
+                              type: string
+                              maxLength: 10000
+                          additionalProperties: false
+                        - type: 'null'
                   required:
                     - id
                     - authorId
@@ -10868,6 +10904,7 @@ paths:
                     - targets
                     - tagIds
                     - seriesId
+                    - copy
         '400':
           $ref: '#/components/responses/E400'
         '401':
@@ -11078,6 +11115,8 @@ paths:
                       type: integer
                       minimum: 0
                       maximum: 60
+                    firstCommentPin:
+                      type: boolean
                     location:
                       type: object
                       properties:
@@ -11121,8 +11160,40 @@ paths:
                           type: boolean
                       required:
                         - shorten
+                    shortenToFit:
+                      enum:
+                        - ai
+                        - trim
+                      type: string
                 autoFit:
                   type: boolean
+                copy:
+                  type: object
+                  properties:
+                    headline:
+                      type: string
+                      maxLength: 1000
+                    body:
+                      type: string
+                      maxLength: 100000
+                    short:
+                      type: string
+                      maxLength: 5000
+                    title:
+                      type: string
+                      maxLength: 1000
+                    tags:
+                      type: array
+                      maxItems: 100
+                      items:
+                        type: string
+                        maxLength: 100
+                    link:
+                      type: string
+                      maxLength: 2000
+                    firstComment:
+                      type: string
+                      maxLength: 10000
                 channelIds:
                   anyOf:
                     - const: all
@@ -11388,7 +11459,7 @@ paths:
     get:
       operationId: posts.get
       summary: Get one post
-      description: '`include=metrics` adds each target''s latest numbers (`metrics`: views, likes, comments, shares, saves, clicks and `at`, the time of the reading; null before the first one). A target that has not gone out yet says why it waits in `pending` (null otherwise): `reason` is `video_queue` (behind other videos, `position` 1 is next), `processing` (being sent, or next in line), `rate_limited` (the channel''s pace or the platform''s limit), `quota` (the platform''s daily allowance; `resetsAt` says when it comes back, and the target goes a few minutes after) `scheduled_retry` (a retry) or `comment_delay` (the post is live and its first comment, or next part, waits for its `delaySeconds`), with `since` and, when known, `retryAt`. `GET /posts` carries the same.'
+      description: '`include=metrics` adds each target''s latest numbers (`metrics`: views, likes, comments, shares, saves, clicks and `at`, the time of the reading; null before the first one). A target that has not gone out yet says why it waits in `pending` (null otherwise): `reason` is `video_queue` (behind other videos, `position` 1 is next), `processing` (being sent, or next in line), `rate_limited` (the channel''s pace or the platform''s limit), `quota` (the platform''s daily allowance; `resetsAt` says when it comes back, and the target goes a few minutes after) `scheduled_retry` (a retry) or `comment_delay` (the post is live and its first comment, or next part, waits for its `delaySeconds`), with `since` and, when known, `retryAt`. A TikTok target waiting in the inbox (`waiting_in_inbox`) has `inboxCaption`: TikTok''s inbox upload carries no caption, so this is the full caption as it would have gone out (links shortened, UTM tags added), to paste in the app; null otherwise. `GET /posts` carries the same.'
       tags:
         - Posts
       parameters:
@@ -11604,6 +11675,8 @@ paths:
                               type: integer
                               minimum: 0
                               maximum: 60
+                            firstCommentPin:
+                              type: boolean
                             location:
                               type: object
                               properties:
@@ -11651,6 +11724,11 @@ paths:
                               required:
                                 - shorten
                               additionalProperties: false
+                            shortenToFit:
+                              type: string
+                              enum:
+                                - ai
+                                - trim
                           additionalProperties: false
                         retriable:
                           type: boolean
@@ -11712,6 +11790,36 @@ paths:
                     type: array
                     items:
                       type: string
+                  copy:
+                    anyOf:
+                      - type: object
+                        properties:
+                          headline:
+                            type: string
+                            maxLength: 1000
+                          body:
+                            type: string
+                            maxLength: 100000
+                          short:
+                            type: string
+                            maxLength: 5000
+                          title:
+                            type: string
+                            maxLength: 1000
+                          tags:
+                            maxItems: 100
+                            type: array
+                            items:
+                              type: string
+                              maxLength: 100
+                          link:
+                            type: string
+                            maxLength: 2000
+                          firstComment:
+                            type: string
+                            maxLength: 10000
+                        additionalProperties: false
+                      - type: 'null'
                 required:
                   - id
                   - authorId
@@ -11730,6 +11838,7 @@ paths:
                   - updatedAt
                   - targets
                   - tagIds
+                  - copy
         '400':
           $ref: '#/components/responses/E400'
         '401':
@@ -12201,6 +12310,8 @@ paths:
                       type: integer
                       minimum: 0
                       maximum: 60
+                    firstCommentPin:
+                      type: boolean
                     location:
                       type: object
                       properties:
@@ -12244,8 +12355,40 @@ paths:
                           type: boolean
                       required:
                         - shorten
+                    shortenToFit:
+                      enum:
+                        - ai
+                        - trim
+                      type: string
                 autoFit:
                   type: boolean
+                copy:
+                  type: object
+                  properties:
+                    headline:
+                      type: string
+                      maxLength: 1000
+                    body:
+                      type: string
+                      maxLength: 100000
+                    short:
+                      type: string
+                      maxLength: 5000
+                    title:
+                      type: string
+                      maxLength: 1000
+                    tags:
+                      type: array
+                      maxItems: 100
+                      items:
+                        type: string
+                        maxLength: 100
+                    link:
+                      type: string
+                      maxLength: 2000
+                    firstComment:
+                      type: string
+                      maxLength: 10000
                 channelIds:
                   anyOf:
                     - const: all
@@ -12965,6 +13108,8 @@ paths:
                             type: integer
                             minimum: 0
                             maximum: 60
+                          firstCommentPin:
+                            type: boolean
                           location:
                             type: object
                             properties:
@@ -13008,8 +13153,40 @@ paths:
                                 type: boolean
                             required:
                               - shorten
+                          shortenToFit:
+                            enum:
+                              - ai
+                              - trim
+                            type: string
                       autoFit:
                         type: boolean
+                      copy:
+                        type: object
+                        properties:
+                          headline:
+                            type: string
+                            maxLength: 1000
+                          body:
+                            type: string
+                            maxLength: 100000
+                          short:
+                            type: string
+                            maxLength: 5000
+                          title:
+                            type: string
+                            maxLength: 1000
+                          tags:
+                            type: array
+                            maxItems: 100
+                            items:
+                              type: string
+                              maxLength: 100
+                          link:
+                            type: string
+                            maxLength: 2000
+                          firstComment:
+                            type: string
+                            maxLength: 10000
                       channelIds:
                         anyOf:
                           - const: all
@@ -15709,6 +15886,8 @@ paths:
                       type: integer
                       minimum: 0
                       maximum: 60
+                    firstCommentPin:
+                      type: boolean
                     location:
                       type: object
                       properties:
@@ -15752,6 +15931,11 @@ paths:
                           type: boolean
                       required:
                         - shorten
+                    shortenToFit:
+                      enum:
+                        - ai
+                        - trim
+                      type: string
                 autoFit:
                   type: boolean
                 rule:
@@ -16042,6 +16226,8 @@ paths:
                       type: integer
                       minimum: 0
                       maximum: 60
+                    firstCommentPin:
+                      type: boolean
                     location:
                       type: object
                       properties:
@@ -16085,6 +16271,11 @@ paths:
                           type: boolean
                       required:
                         - shorten
+                    shortenToFit:
+                      enum:
+                        - ai
+                        - trim
+                      type: string
                 autoFit:
                   type: boolean
                 rule:
@@ -47057,6 +47248,27 @@ paths:
                         additionalProperties:
                           type: string
                           maxLength: 10000
+                      copy:
+                        type: object
+                        properties:
+                          headline:
+                            type: string
+                            maxLength: 1000
+                          body:
+                            type: string
+                            maxLength: 100000
+                          short:
+                            type: string
+                            maxLength: 5000
+                          title:
+                            type: string
+                            maxLength: 1000
+                          tags:
+                            type: array
+                            maxItems: 100
+                            items:
+                              type: string
+                              maxLength: 100
                 format:
                   enum:
                     - YYYY-MM-DD HH:mm
@@ -47287,6 +47499,27 @@ paths:
                       additionalProperties:
                         type: string
                         maxLength: 10000
+                    copy:
+                      type: object
+                      properties:
+                        headline:
+                          type: string
+                          maxLength: 1000
+                        body:
+                          type: string
+                          maxLength: 100000
+                        short:
+                          type: string
+                          maxLength: 5000
+                        title:
+                          type: string
+                          maxLength: 1000
+                        tags:
+                          type: array
+                          maxItems: 100
+                          items:
+                            type: string
+                            maxLength: 100
                 format:
                   enum:
                     - YYYY-MM-DD HH:mm
@@ -47447,6 +47680,27 @@ paths:
                         additionalProperties:
                           type: string
                           maxLength: 10000
+                      copy:
+                        type: object
+                        properties:
+                          headline:
+                            type: string
+                            maxLength: 1000
+                          body:
+                            type: string
+                            maxLength: 100000
+                          short:
+                            type: string
+                            maxLength: 5000
+                          title:
+                            type: string
+                            maxLength: 1000
+                          tags:
+                            type: array
+                            maxItems: 100
+                            items:
+                              type: string
+                              maxLength: 100
                 format:
                   enum:
                     - YYYY-MM-DD HH:mm
@@ -62488,6 +62742,406 @@ paths:
                   - ok
                   - oldRemoteId
                   - oldUrl
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '402':
+          $ref: '#/components/responses/E402'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+  /channels/{channelId}/template:
+    get:
+      operationId: channelTemplates.get
+      summary: Get a channel's post template
+      description: 'How a post''s `copy` becomes this channel''s text, title, first comment and settings. `null` when the channel has none (the built-in one for its platform applies). Placeholders: `{headline}` `{body}` `{short}` `{title}` `{tags}` (comma list) `{link}` `{hashtags}` (`#tag` each, letters, digits and underscores only); anything else is literal text.'
+      tags:
+        - Channels
+      parameters:
+        - name: channelId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      text:
+                        anyOf:
+                          - type: string
+                          - type: 'null'
+                      title:
+                        anyOf:
+                          - type: string
+                          - type: 'null'
+                      firstComment:
+                        anyOf:
+                          - type: string
+                          - type: 'null'
+                      settings:
+                        type: object
+                        propertyNames:
+                          type: string
+                        additionalProperties: {}
+                    required:
+                      - text
+                      - title
+                      - firstComment
+                      - settings
+                  - type: 'null'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+    put:
+      operationId: channelTemplates.save
+      summary: Set a channel's post template
+      description: 'Replaces the template. A post sent with `copy` takes its text, title and first comment from it; `settings` fill what the post leaves out. A target''s own `parts` and `settings` still win. Placeholders: `{headline}` `{body}` `{short}` `{title}` `{tags}` (comma list) `{link}` `{hashtags}` (`#tag` each, letters, digits and underscores only); anything else is literal text.'
+      tags:
+        - Channels
+      parameters:
+        - name: channelId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                text:
+                  anyOf:
+                    - type: string
+                      maxLength: 100000
+                    - type: 'null'
+                title:
+                  anyOf:
+                    - type: string
+                      maxLength: 1000
+                    - type: 'null'
+                firstComment:
+                  anyOf:
+                    - type: string
+                      maxLength: 10000
+                    - type: 'null'
+                settings:
+                  type: object
+                  propertyNames:
+                    type: string
+                  additionalProperties: {}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  text:
+                    anyOf:
+                      - type: string
+                      - type: 'null'
+                  title:
+                    anyOf:
+                      - type: string
+                      - type: 'null'
+                  firstComment:
+                    anyOf:
+                      - type: string
+                      - type: 'null'
+                  settings:
+                    type: object
+                    propertyNames:
+                      type: string
+                    additionalProperties: {}
+                required:
+                  - text
+                  - title
+                  - firstComment
+                  - settings
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '402':
+          $ref: '#/components/responses/E402'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+    delete:
+      operationId: channelTemplates.remove
+      summary: Remove a channel's post template
+      description: The channel goes back to its platform's built-in template.
+      tags:
+        - Channels
+      parameters:
+        - name: channelId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required:
+                  - ok
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '402':
+          $ref: '#/components/responses/E402'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+  /links/domains/{host}/dns/domain-connect:
+    get:
+      operationId: linkDns.domainConnect
+      summary: A Domain Connect link that adds a domain's DNS records
+      description: 'When the domain''s DNS provider supports Domain Connect and Indrava''s template, `url` opens the provider''s own consent screen, which adds the records (`records` of `GET /links/settings`) and comes back to the links settings; then verify. `supported: false` otherwise: add the records by hand, or with `POST /links/domains/{host}/dns/cloudflare`.'
+      tags:
+        - Links
+      parameters:
+        - name: host
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      supported:
+                        type: boolean
+                        const: false
+                    required:
+                      - supported
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      supported:
+                        type: boolean
+                        const: true
+                      provider:
+                        type: string
+                      url:
+                        type: string
+                    required:
+                      - supported
+                      - provider
+                      - url
+                    additionalProperties: false
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+  /links/domains/{host}/dns/cloudflare:
+    post:
+      operationId: linkDns.cloudflare
+      summary: Add a domain's DNS records through a Cloudflare API token, then verify
+      description: '`apiToken` is a Cloudflare API token with Zone > DNS > Edit on the domain''s zone. It is used for this request only and never kept. Indrava adds the domain''s records (DNS only, not proxied), then answers as `POST /links/domains/{host}/verify` (DNS can take a minute: verify again if `verified` is false).'
+      tags:
+        - Links
+      parameters:
+        - name: host
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                apiToken:
+                  type: string
+                  minLength: 20
+                  maxLength: 200
+              required:
+                - apiToken
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  verified:
+                    type: boolean
+                  mode:
+                    type: string
+                    enum:
+                      - subdomain
+                      - path
+                  pathPrefix:
+                    type:
+                      - string
+                      - 'null'
+                  records:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        type:
+                          type: string
+                          enum:
+                            - CNAME
+                            - TXT
+                        name:
+                          type: string
+                        value:
+                          type: string
+                      required:
+                        - type
+                        - name
+                        - value
+                      additionalProperties: false
+                  setup:
+                    anyOf:
+                      - type: object
+                        properties:
+                          mode:
+                            type: string
+                            enum:
+                              - subdomain
+                              - path
+                          host:
+                            type: string
+                          pathPrefix:
+                            type:
+                              - string
+                              - 'null'
+                          target:
+                            type: string
+                          verify:
+                            type: object
+                            properties:
+                              method:
+                                type: string
+                                enum:
+                                  - dns
+                                  - http
+                              url:
+                                type: string
+                              record:
+                                type: string
+                              token:
+                                type: string
+                            required:
+                              - method
+                              - record
+                              - token
+                            additionalProperties: false
+                          steps:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                platform:
+                                  type: string
+                                  enum:
+                                    - cloudflare
+                                    - vercel
+                                    - netlify
+                                    - nextjs
+                                    - nginx
+                                    - apache
+                                    - dns
+                                kind:
+                                  type: string
+                                  enum:
+                                    - proxy
+                                    - redirect
+                                    - dns
+                                title:
+                                  type: string
+                                file:
+                                  type: string
+                                snippet:
+                                  type: string
+                              required:
+                                - platform
+                                - kind
+                                - title
+                                - snippet
+                              additionalProperties: false
+                        required:
+                          - mode
+                          - host
+                          - pathPrefix
+                          - target
+                          - verify
+                          - steps
+                        additionalProperties: false
+                      - type: 'null'
+                  https:
+                    type: string
+                    enum:
+                      - pending
+                      - ready
+                      - unavailable
+                  code:
+                    type: string
+                    const: custom_domains_unavailable
+                required:
+                  - verified
+                  - mode
+                  - records
+                additionalProperties: false
         '400':
           $ref: '#/components/responses/E400'
         '401':
