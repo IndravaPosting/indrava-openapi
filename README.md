@@ -18,6 +18,14 @@ Import it into Postman, Insomnia or Bruno, or generate a client with any OpenAPI
 Ready-made clients live in the [org](https://github.com/IndravaPosting): `indrava-node`,
 `indrava-python`, `indrava-go` and more.
 
+## Webhooks
+
+The spec has an OpenAPI 3.1 `webhooks` section: every event Indrava sends, keyed by type
+(`post.published`, ...). Each event is `<Name>Event` (`id`, `type`, `timestamp`, `organization_id`,
+`data`) with its payload in `<Name>Data`; `WebhookEvent` is the oneOf of all of them, discriminated by
+`type`. Deliveries are signed with the Standard Webhooks scheme (`webhook-id`, `webhook-timestamp`,
+`webhook-signature` headers); the SDKs ship a verifier.
+
 ## Authentication
 
 Bearer API keys, made under **Developers** in the app, with scopes such as `posts:read`,

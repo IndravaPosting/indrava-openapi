@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2 (2026-12-11)
+
+- `webhooks` (OpenAPI 3.1): all 44 events Indrava sends, each with a typed envelope
+  (`<Name>Event`) and payload (`<Name>Data`); `WebhookEventType` enum and `WebhookEvent` (oneOf, discriminator `type`).
+
 ## 0.2.1
 
 - `GET /links/domains/{host}/setup`: the setup snippets for a short-link domain (proxy or redirect).

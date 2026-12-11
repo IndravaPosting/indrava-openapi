@@ -19,11 +19,11 @@ info:
 
     Retries: send an `Idempotency-Key` header (or `idempotencyKey` in the body) with `POST /posts` when creating; the same key answers the first post instead of making a second.
 
-    Files: `POST https://api.indrava.net/api/v1/media/upload` (also `https://api.indrava.net/media/upload`) takes multipart/form-data with one file of up to 100 MB (same bearer, `media:write`; `clientId` as a query parameter or a form field before the file); larger files go through the resumable `https://api.indrava.net/media/uploads` (see `POST /media/import`), which also fetches a public URL. Posts take the answer's `id` in `mediaIds`.
+    Files: `POST http://localhost:4000/api/v1/media/upload` (also `http://localhost:4000/media/upload`) takes multipart/form-data with one file of up to 100 MB (same bearer, `media:write`; `clientId` as a query parameter or a form field before the file); larger files go through the resumable `http://localhost:4000/media/uploads` (see `POST /media/import`), which also fetches a public URL. Posts take the answer's `id` in `mediaIds`.
 
     Rotating a key: make the new key with the same scopes, switch your integration to it, check `GET /me` with it, then revoke the old one on the Developers screen. A revoked key stops working within a minute. Keys are shown once and never stored by Indrava.
 
-    The same operations are MCP tools at https://api.indrava.net/mcp.
+    The same operations are MCP tools at http://localhost:4000/mcp.
 servers:
   - url: https://api.indrava.net/api/v1
 security:
@@ -8238,6 +8238,7 @@ paths:
           $ref: '#/components/responses/E404'
         '429':
           $ref: '#/components/responses/E429'
+      security: []
   /channels:
     get:
       operationId: channels.list
@@ -21957,7 +21958,7 @@ paths:
     post:
       operationId: media.importUrl
       summary: Add a file to the media library from a public URL
-      description: 'The answer''s `id` goes into a post part''s `mediaIds`. Images up to 20 MB, videos up to 5120 MB, documents and audio up to 100 MB. To send the bytes yourself, POST multipart/form-data with one file to `https://api.indrava.net/api/v1/media/upload` (the same as `https://api.indrava.net/media/upload`; same bearer, `media:write`, `clientId` as a query parameter or as a form field before the file) for a file of up to 100 MB in one request. Above that, use the resumable upload: `POST https://api.indrava.net/media/uploads` opens a session, `PATCH /media/uploads/{id}` sends 16 MB pieces with `Upload-Offset`, `HEAD` says how far it got, `POST /media/uploads/{id}/complete` files it.'
+      description: 'The answer''s `id` goes into a post part''s `mediaIds`. Images up to 20 MB, videos up to 5120 MB, documents and audio up to 100 MB. To send the bytes yourself, POST multipart/form-data with one file to `http://localhost:4000/api/v1/media/upload` (the same as `http://localhost:4000/media/upload`; same bearer, `media:write`, `clientId` as a query parameter or as a form field before the file) for a file of up to 100 MB in one request. Above that, use the resumable upload: `POST http://localhost:4000/media/uploads` opens a session, `PATCH /media/uploads/{id}` sends 16 MB pieces with `Upload-Offset`, `HEAD` says how far it got, `POST /media/uploads/{id}/complete` files it.'
       tags:
         - Media
       requestBody:
@@ -62501,6 +62502,1547 @@ paths:
           $ref: '#/components/responses/E409'
         '429':
           $ref: '#/components/responses/E429'
+webhooks:
+  post.created:
+    post:
+      operationId: webhookPostCreated
+      summary: post.created
+      description: A post was saved for the first time, as a draft or scheduled.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostCreatedEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  post.updated:
+    post:
+      operationId: webhookPostUpdated
+      summary: post.updated
+      description: A post's text, channels or time were changed.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostUpdatedEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  post.deleted:
+    post:
+      operationId: webhookPostDeleted
+      summary: post.deleted
+      description: A post was deleted.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostDeletedEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  post.scheduled:
+    post:
+      operationId: webhookPostScheduled
+      summary: post.scheduled
+      description: A post was scheduled or rescheduled.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostScheduledEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  post.rescheduled:
+    post:
+      operationId: webhookPostRescheduled
+      summary: post.rescheduled
+      description: A post waiting for approval was moved to another time.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostRescheduledEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  post.published:
+    post:
+      operationId: webhookPostPublished
+      summary: post.published
+      description: Every channel of a post was published.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostPublishedEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  post.failed:
+    post:
+      operationId: webhookPostFailed
+      summary: post.failed
+      description: A post finished with at least one channel failed.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostFailedEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  target.published:
+    post:
+      operationId: webhookTargetPublished
+      summary: target.published
+      description: A post was published to one channel.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TargetPublishedEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  target.failed:
+    post:
+      operationId: webhookTargetFailed
+      summary: target.failed
+      description: Publishing a post to one channel failed for good.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TargetFailedEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  target.waiting_in_inbox:
+    post:
+      operationId: webhookTargetWaitingInInbox
+      summary: target.waiting_in_inbox
+      description: A post was sent to the TikTok inbox and waits for the person to post it in the app.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TargetWaitingInInboxEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  channel.connected:
+    post:
+      operationId: webhookChannelConnected
+      summary: channel.connected
+      description: A channel was connected or reconnected.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelConnectedEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  channel.needs_reauth:
+    post:
+      operationId: webhookChannelNeedsReauth
+      summary: channel.needs_reauth
+      description: A channel's access expired and must be reconnected.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelNeedsReauthEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  channel.removed:
+    post:
+      operationId: webhookChannelRemoved
+      summary: channel.removed
+      description: A channel was removed.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelRemovedEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  channel.expiring:
+    post:
+      operationId: webhookChannelExpiring
+      summary: channel.expiring
+      description: A channel's access expires soon and must be reconnected before then.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelExpiringEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  approval.requested:
+    post:
+      operationId: webhookApprovalRequested
+      summary: approval.requested
+      description: A post was submitted for approval.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalRequestedEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  approval.decided:
+    post:
+      operationId: webhookApprovalDecided
+      summary: approval.decided
+      description: A post was approved or rejected.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalDecidedEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  media.uploaded:
+    post:
+      operationId: webhookMediaUploaded
+      summary: media.uploaded
+      description: A file was added to the media library.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MediaUploadedEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  automation.triggered:
+    post:
+      operationId: webhookAutomationTriggered
+      summary: automation.triggered
+      description: An automation with the notify action was triggered.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationTriggeredEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  inbox.message_received:
+    post:
+      operationId: webhookInboxMessageReceived
+      summary: inbox.message_received
+      description: Someone replied to or mentioned one of your channels.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InboxMessageReceivedEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  post.partial:
+    post:
+      operationId: webhookPostPartial
+      summary: post.partial
+      description: A post published on some channels and failed on others.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostPartialEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  post.media_ready:
+    post:
+      operationId: webhookPostMediaReady
+      summary: post.media_ready
+      description: The files of a post created with mediaAsync were imported and the post was saved as asked.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostMediaReadyEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  post.cancelled:
+    post:
+      operationId: webhookPostCancelled
+      summary: post.cancelled
+      description: A scheduled post was cancelled and taken off the calendar.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostCancelledEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  post.recycled:
+    post:
+      operationId: webhookPostRecycled
+      summary: post.recycled
+      description: A copy of a post was queued by evergreen recycling or a content list.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostRecycledEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  analytics.synced:
+    post:
+      operationId: webhookAnalyticsSynced
+      summary: analytics.synced
+      description: Numbers of the platforms' own posts were refreshed.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalyticsSyncedEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  media.job_finished:
+    post:
+      operationId: webhookMediaJobFinished
+      summary: media.job_finished
+      description: A media job (watermark, clip, conversion) finished or failed.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MediaJobFinishedEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  generation.finished:
+    post:
+      operationId: webhookGenerationFinished
+      summary: generation.finished
+      description: An AI image, voice or video generation finished or failed.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerationFinishedEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  channel.paused:
+    post:
+      operationId: webhookChannelPaused
+      summary: channel.paused
+      description: A channel was paused by a member.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelPausedEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  publishing.paused:
+    post:
+      operationId: webhookPublishingPaused
+      summary: publishing.paused
+      description: Publishing was paused for the workspace or a client.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishingPausedEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  review.received:
+    post:
+      operationId: webhookReviewReceived
+      summary: review.received
+      description: A new review arrived on one of your channels.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewReceivedEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  message.received:
+    post:
+      operationId: webhookMessageReceived
+      summary: message.received
+      description: A private message arrived on one of your channels.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageReceivedEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  inbox.spike:
+    post:
+      operationId: webhookInboxSpike
+      summary: inbox.spike
+      description: A channel received far more messages than usual this hour.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InboxSpikeEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  approval.reminder:
+    post:
+      operationId: webhookApprovalReminder
+      summary: approval.reminder
+      description: A post waiting for approval is close to its time.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalReminderEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  queue.low:
+    post:
+      operationId: webhookQueueLow
+      summary: queue.low
+      description: A channel's queue or content list is running low.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueueLowEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  queue.reminder:
+    post:
+      operationId: webhookQueueReminder
+      summary: queue.reminder
+      description: A channel is behind its weekly posting goal with the week nearly over.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueueReminderEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  publishing.resumed:
+    post:
+      operationId: webhookPublishingResumed
+      summary: publishing.resumed
+      description: Publishing was resumed after a pause.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishingResumedEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  post.reminder_due:
+    post:
+      operationId: webhookPostReminderDue
+      summary: post.reminder_due
+      description: A post for a reminder-only channel is due to be posted by hand.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostReminderDueEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  comment.mentioned:
+    post:
+      operationId: webhookCommentMentioned
+      summary: comment.mentioned
+      description: A member was mentioned in a comment or note.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentMentionedEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  task.assigned:
+    post:
+      operationId: webhookTaskAssigned
+      summary: task.assigned
+      description: A task on a post was assigned to a member.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskAssignedEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  x_credits.low:
+    post:
+      operationId: webhookXCreditsLow
+      summary: x_credits.low
+      description: The X credits balance is below what the next 7 days of scheduled X posts cost.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/XCreditsLowEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  target.processing:
+    post:
+      operationId: webhookTargetProcessing
+      summary: target.processing
+      description: A post's video started uploading to one channel.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TargetProcessingEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  target.retrying:
+    post:
+      operationId: webhookTargetRetrying
+      summary: target.retrying
+      description: Publishing to one channel failed and will be tried again.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TargetRetryingEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  target.staged:
+    post:
+      operationId: webhookTargetStaged
+      summary: target.staged
+      description: A post's video was uploaded ahead of time and goes public at the post's time.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TargetStagedEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  target.settled:
+    post:
+      operationId: webhookTargetSettled
+      summary: target.settled
+      description: A channel finished processing a published post and its final link is known.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TargetSettledEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
+  target.metrics:
+    post:
+      operationId: webhookTargetMetrics
+      summary: target.metrics
+      description: New numbers arrived for a post published to one channel.
+      tags:
+        - Webhooks
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: 'The id of this message, the same on every retry of it: dedupe on it.'
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When this attempt was sent, in seconds since 1970.
+          schema:
+            type: string
+        - name: webhook-signature
+          in: header
+          required: true
+          description: 'Standard Webhooks: space-separated `v1,<base64>` entries (one per secret during a rotation), each HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` keyed with the base64-decoded part of the `whsec_…` secret. Reject a timestamp more than 5 minutes off.'
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TargetMetricsEvent'
+      responses:
+        2XX:
+          description: Received; any other answer is retried.
 components:
   securitySchemes:
     bearer:
@@ -62549,6 +64091,2278 @@ components:
       required:
         - code
         - message
+    WebhookEventType:
+      type: string
+      enum:
+        - post.created
+        - post.updated
+        - post.deleted
+        - post.scheduled
+        - post.rescheduled
+        - post.published
+        - post.failed
+        - target.published
+        - target.failed
+        - target.waiting_in_inbox
+        - channel.connected
+        - channel.needs_reauth
+        - channel.removed
+        - channel.expiring
+        - approval.requested
+        - approval.decided
+        - media.uploaded
+        - automation.triggered
+        - inbox.message_received
+        - post.partial
+        - post.media_ready
+        - post.cancelled
+        - post.recycled
+        - analytics.synced
+        - media.job_finished
+        - generation.finished
+        - channel.paused
+        - publishing.paused
+        - review.received
+        - message.received
+        - inbox.spike
+        - approval.reminder
+        - queue.low
+        - queue.reminder
+        - publishing.resumed
+        - post.reminder_due
+        - comment.mentioned
+        - task.assigned
+        - x_credits.low
+        - target.processing
+        - target.retrying
+        - target.staged
+        - target.settled
+        - target.metrics
+    WebhookEvent:
+      description: Any webhook delivery, told apart by `type`.
+      oneOf:
+        - $ref: '#/components/schemas/PostCreatedEvent'
+        - $ref: '#/components/schemas/PostUpdatedEvent'
+        - $ref: '#/components/schemas/PostDeletedEvent'
+        - $ref: '#/components/schemas/PostScheduledEvent'
+        - $ref: '#/components/schemas/PostRescheduledEvent'
+        - $ref: '#/components/schemas/PostPublishedEvent'
+        - $ref: '#/components/schemas/PostFailedEvent'
+        - $ref: '#/components/schemas/TargetPublishedEvent'
+        - $ref: '#/components/schemas/TargetFailedEvent'
+        - $ref: '#/components/schemas/TargetWaitingInInboxEvent'
+        - $ref: '#/components/schemas/ChannelConnectedEvent'
+        - $ref: '#/components/schemas/ChannelNeedsReauthEvent'
+        - $ref: '#/components/schemas/ChannelRemovedEvent'
+        - $ref: '#/components/schemas/ChannelExpiringEvent'
+        - $ref: '#/components/schemas/ApprovalRequestedEvent'
+        - $ref: '#/components/schemas/ApprovalDecidedEvent'
+        - $ref: '#/components/schemas/MediaUploadedEvent'
+        - $ref: '#/components/schemas/AutomationTriggeredEvent'
+        - $ref: '#/components/schemas/InboxMessageReceivedEvent'
+        - $ref: '#/components/schemas/PostPartialEvent'
+        - $ref: '#/components/schemas/PostMediaReadyEvent'
+        - $ref: '#/components/schemas/PostCancelledEvent'
+        - $ref: '#/components/schemas/PostRecycledEvent'
+        - $ref: '#/components/schemas/AnalyticsSyncedEvent'
+        - $ref: '#/components/schemas/MediaJobFinishedEvent'
+        - $ref: '#/components/schemas/GenerationFinishedEvent'
+        - $ref: '#/components/schemas/ChannelPausedEvent'
+        - $ref: '#/components/schemas/PublishingPausedEvent'
+        - $ref: '#/components/schemas/ReviewReceivedEvent'
+        - $ref: '#/components/schemas/MessageReceivedEvent'
+        - $ref: '#/components/schemas/InboxSpikeEvent'
+        - $ref: '#/components/schemas/ApprovalReminderEvent'
+        - $ref: '#/components/schemas/QueueLowEvent'
+        - $ref: '#/components/schemas/QueueReminderEvent'
+        - $ref: '#/components/schemas/PublishingResumedEvent'
+        - $ref: '#/components/schemas/PostReminderDueEvent'
+        - $ref: '#/components/schemas/CommentMentionedEvent'
+        - $ref: '#/components/schemas/TaskAssignedEvent'
+        - $ref: '#/components/schemas/XCreditsLowEvent'
+        - $ref: '#/components/schemas/TargetProcessingEvent'
+        - $ref: '#/components/schemas/TargetRetryingEvent'
+        - $ref: '#/components/schemas/TargetStagedEvent'
+        - $ref: '#/components/schemas/TargetSettledEvent'
+        - $ref: '#/components/schemas/TargetMetricsEvent'
+      discriminator:
+        propertyName: type
+        mapping:
+          post.created: '#/components/schemas/PostCreatedEvent'
+          post.updated: '#/components/schemas/PostUpdatedEvent'
+          post.deleted: '#/components/schemas/PostDeletedEvent'
+          post.scheduled: '#/components/schemas/PostScheduledEvent'
+          post.rescheduled: '#/components/schemas/PostRescheduledEvent'
+          post.published: '#/components/schemas/PostPublishedEvent'
+          post.failed: '#/components/schemas/PostFailedEvent'
+          target.published: '#/components/schemas/TargetPublishedEvent'
+          target.failed: '#/components/schemas/TargetFailedEvent'
+          target.waiting_in_inbox: '#/components/schemas/TargetWaitingInInboxEvent'
+          channel.connected: '#/components/schemas/ChannelConnectedEvent'
+          channel.needs_reauth: '#/components/schemas/ChannelNeedsReauthEvent'
+          channel.removed: '#/components/schemas/ChannelRemovedEvent'
+          channel.expiring: '#/components/schemas/ChannelExpiringEvent'
+          approval.requested: '#/components/schemas/ApprovalRequestedEvent'
+          approval.decided: '#/components/schemas/ApprovalDecidedEvent'
+          media.uploaded: '#/components/schemas/MediaUploadedEvent'
+          automation.triggered: '#/components/schemas/AutomationTriggeredEvent'
+          inbox.message_received: '#/components/schemas/InboxMessageReceivedEvent'
+          post.partial: '#/components/schemas/PostPartialEvent'
+          post.media_ready: '#/components/schemas/PostMediaReadyEvent'
+          post.cancelled: '#/components/schemas/PostCancelledEvent'
+          post.recycled: '#/components/schemas/PostRecycledEvent'
+          analytics.synced: '#/components/schemas/AnalyticsSyncedEvent'
+          media.job_finished: '#/components/schemas/MediaJobFinishedEvent'
+          generation.finished: '#/components/schemas/GenerationFinishedEvent'
+          channel.paused: '#/components/schemas/ChannelPausedEvent'
+          publishing.paused: '#/components/schemas/PublishingPausedEvent'
+          review.received: '#/components/schemas/ReviewReceivedEvent'
+          message.received: '#/components/schemas/MessageReceivedEvent'
+          inbox.spike: '#/components/schemas/InboxSpikeEvent'
+          approval.reminder: '#/components/schemas/ApprovalReminderEvent'
+          queue.low: '#/components/schemas/QueueLowEvent'
+          queue.reminder: '#/components/schemas/QueueReminderEvent'
+          publishing.resumed: '#/components/schemas/PublishingResumedEvent'
+          post.reminder_due: '#/components/schemas/PostReminderDueEvent'
+          comment.mentioned: '#/components/schemas/CommentMentionedEvent'
+          task.assigned: '#/components/schemas/TaskAssignedEvent'
+          x_credits.low: '#/components/schemas/XCreditsLowEvent'
+          target.processing: '#/components/schemas/TargetProcessingEvent'
+          target.retrying: '#/components/schemas/TargetRetryingEvent'
+          target.staged: '#/components/schemas/TargetStagedEvent'
+          target.settled: '#/components/schemas/TargetSettledEvent'
+          target.metrics: '#/components/schemas/TargetMetricsEvent'
+    PostCreatedData:
+      type: object
+      properties:
+        postId:
+          type: string
+        status:
+          type: string
+        actorId:
+          type: string
+      required:
+        - postId
+        - status
+      examples:
+        - postId: post_id
+          status: scheduled
+          actorId: user_id
+    PostCreatedEvent:
+      type: object
+      description: A post was saved for the first time, as a draft or scheduled.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: post.created
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/PostCreatedData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    PostUpdatedData:
+      type: object
+      properties:
+        postId:
+          type: string
+        status:
+          type: string
+        actorId:
+          type: string
+      required:
+        - postId
+        - status
+      examples:
+        - postId: post_id
+          status: scheduled
+          actorId: user_id
+    PostUpdatedEvent:
+      type: object
+      description: A post's text, channels or time were changed.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: post.updated
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/PostUpdatedData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    PostDeletedData:
+      type: object
+      properties:
+        postId:
+          type: string
+        status:
+          type: string
+        actorId:
+          type: string
+      required:
+        - postId
+        - status
+      examples:
+        - postId: post_id
+          status: draft
+          actorId: user_id
+    PostDeletedEvent:
+      type: object
+      description: A post was deleted.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: post.deleted
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/PostDeletedData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    PostScheduledData:
+      type: object
+      properties:
+        postId:
+          type: string
+        scheduledAt:
+          type: string
+        actorId:
+          type: string
+      required:
+        - postId
+        - scheduledAt
+      examples:
+        - postId: post_id
+          scheduledAt: '2027-01-04T09:00:00.000Z'
+          actorId: user_id
+    PostScheduledEvent:
+      type: object
+      description: A post was scheduled or rescheduled.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: post.scheduled
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/PostScheduledData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    PostRescheduledData:
+      type: object
+      properties:
+        postId:
+          type: string
+        scheduledAt:
+          type: string
+        actorId:
+          type: string
+      required:
+        - postId
+        - scheduledAt
+      examples:
+        - postId: post_id
+          scheduledAt: '2027-01-04T09:00:00.000Z'
+          actorId: user_id
+    PostRescheduledEvent:
+      type: object
+      description: A post waiting for approval was moved to another time.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: post.rescheduled
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/PostRescheduledData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    PostPublishedData:
+      type: object
+      properties:
+        postId:
+          type: string
+      required:
+        - postId
+      examples:
+        - postId: post_id
+    PostPublishedEvent:
+      type: object
+      description: Every channel of a post was published.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: post.published
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/PostPublishedData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    PostFailedData:
+      type: object
+      properties:
+        postId:
+          type: string
+        errorCode:
+          type: string
+      required:
+        - postId
+      examples:
+        - postId: post_id
+          errorCode: platform_refused
+    PostFailedEvent:
+      type: object
+      description: A post finished with at least one channel failed.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: post.failed
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/PostFailedData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    TargetPublishedData:
+      type: object
+      properties:
+        postId:
+          type: string
+        targetId:
+          type: string
+        channelId:
+          type: string
+        url:
+          type: string
+        remoteUrl:
+          type: string
+        remoteId:
+          type: string
+        warning:
+          type: string
+        warnings:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              partIndex:
+                type: number
+            required:
+              - code
+              - message
+              - partIndex
+        commentError:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+          required:
+            - code
+            - message
+      required:
+        - postId
+        - targetId
+        - channelId
+      examples:
+        - postId: post_id
+          targetId: target_id
+          channelId: channel_id
+          url: https://bsky.app/profile/example.com/post/3k
+          remoteUrl: https://bsky.app/profile/example.com/post/3k
+          remoteId: at://did:plc:example/app.bsky.feed.post/3k
+          warning: The video is published, but the thumbnail was refused
+          warnings:
+            - code: thumbnail_failed
+              message: The video is published, but the thumbnail was refused
+              partIndex: 0
+          commentError:
+            code: platform_rejected
+            message: The comment was refused as a duplicate
+    TargetPublishedEvent:
+      type: object
+      description: A post was published to one channel.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: target.published
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/TargetPublishedData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    TargetFailedData:
+      type: object
+      properties:
+        postId:
+          type: string
+        targetId:
+          type: string
+        channelId:
+          type: string
+        error:
+          type: string
+        errorCode:
+          type: string
+        retriable:
+          type: boolean
+      required:
+        - postId
+        - targetId
+        - channelId
+        - error
+      examples:
+        - postId: post_id
+          targetId: target_id
+          channelId: channel_id
+          error: The platform rejected the post
+          errorCode: platform_refused
+          retriable: false
+    TargetFailedEvent:
+      type: object
+      description: Publishing a post to one channel failed for good.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: target.failed
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/TargetFailedData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    TargetWaitingInInboxData:
+      type: object
+      properties:
+        postId:
+          type: string
+        targetId:
+          type: string
+        channelId:
+          type: string
+        remoteId:
+          type: string
+      required:
+        - postId
+        - targetId
+        - channelId
+      examples:
+        - postId: post_id
+          targetId: target_id
+          channelId: channel_id
+          remoteId: v_inbox_file~v2.123456789
+    TargetWaitingInInboxEvent:
+      type: object
+      description: A post was sent to the TikTok inbox and waits for the person to post it in the app.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: target.waiting_in_inbox
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/TargetWaitingInInboxData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    ChannelConnectedData:
+      type: object
+      properties:
+        channelId:
+          type: string
+        provider:
+          type: string
+        name:
+          type: string
+        actorId:
+          type: string
+        inviteId:
+          type: string
+        clientId:
+          type:
+            - string
+            - 'null'
+      required:
+        - channelId
+        - provider
+        - name
+      examples:
+        - channelId: channel_id
+          provider: bluesky
+          name: Example
+          actorId: user_id
+          inviteId: invite_id
+          clientId: client_id
+    ChannelConnectedEvent:
+      type: object
+      description: A channel was connected or reconnected.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: channel.connected
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/ChannelConnectedData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    ChannelNeedsReauthData:
+      type: object
+      properties:
+        channelId:
+          type: string
+        provider:
+          type: string
+        reason:
+          type: string
+        postIds:
+          type: array
+          items:
+            type: string
+      required:
+        - channelId
+        - provider
+      examples:
+        - channelId: channel_id
+          provider: bluesky
+          reason: refresh_failed
+          postIds:
+            - post_id
+    ChannelNeedsReauthEvent:
+      type: object
+      description: A channel's access expired and must be reconnected.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: channel.needs_reauth
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/ChannelNeedsReauthData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    ChannelRemovedData:
+      type: object
+      properties:
+        channelId:
+          type: string
+        provider:
+          type: string
+        actorId:
+          type: string
+      required:
+        - channelId
+        - provider
+      examples:
+        - channelId: channel_id
+          provider: bluesky
+          actorId: user_id
+    ChannelRemovedEvent:
+      type: object
+      description: A channel was removed.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: channel.removed
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/ChannelRemovedData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    ChannelExpiringData:
+      type: object
+      properties:
+        channelId:
+          type: string
+        provider:
+          type: string
+        expiresAt:
+          type: string
+      required:
+        - channelId
+        - provider
+        - expiresAt
+      examples:
+        - channelId: channel_id
+          provider: bluesky
+          expiresAt: '2026-12-31T12:00:00.000Z'
+    ChannelExpiringEvent:
+      type: object
+      description: A channel's access expires soon and must be reconnected before then.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: channel.expiring
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/ChannelExpiringData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    ApprovalRequestedData:
+      type: object
+      properties:
+        postId:
+          type: string
+        actorId:
+          type: string
+      required:
+        - postId
+        - actorId
+      examples:
+        - postId: post_id
+          actorId: user_id
+    ApprovalRequestedEvent:
+      type: object
+      description: A post was submitted for approval.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: approval.requested
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/ApprovalRequestedData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    ApprovalDecidedData:
+      type: object
+      properties:
+        postId:
+          type: string
+        decision:
+          type: string
+          enum:
+            - approved
+            - rejected
+        actorId:
+          type: string
+        note:
+          type: string
+      required:
+        - postId
+        - decision
+        - actorId
+      examples:
+        - postId: post_id
+          decision: approved
+          actorId: user_id
+          note: Looks good
+    ApprovalDecidedEvent:
+      type: object
+      description: A post was approved or rejected.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: approval.decided
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/ApprovalDecidedData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    MediaUploadedData:
+      type: object
+      properties:
+        mediaId:
+          type: string
+        name:
+          type: string
+        mime:
+          type: string
+        size:
+          type: number
+        actorId:
+          type: string
+      required:
+        - mediaId
+        - name
+        - mime
+        - size
+      examples:
+        - mediaId: media_id
+          name: launch.png
+          mime: image/png
+          size: 482113
+          actorId: user_id
+    MediaUploadedEvent:
+      type: object
+      description: A file was added to the media library.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: media.uploaded
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/MediaUploadedData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    AutomationTriggeredData:
+      type: object
+      properties:
+        automationId:
+          type: string
+        name:
+          type: string
+        trigger:
+          type: string
+        postId:
+          type: string
+        targetId:
+          type: string
+        channelId:
+          type: string
+        url:
+          type: string
+      required:
+        - automationId
+        - name
+        - trigger
+      examples:
+        - automationId: automation_id
+          name: Tell the team
+          trigger: post.published
+          postId: post_id
+          targetId: target_id
+          channelId: channel_id
+          url: https://bsky.app/profile/example.com/post/3k
+    AutomationTriggeredEvent:
+      type: object
+      description: An automation with the notify action was triggered.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: automation.triggered
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/AutomationTriggeredData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    InboxMessageReceivedData:
+      type: object
+      properties:
+        conversationId:
+          type: string
+        messageId:
+          type: string
+        channelId:
+          type: string
+        provider:
+          type: string
+        kind:
+          type: string
+          enum:
+            - reply
+            - mention
+        author:
+          type: string
+        text:
+          type: string
+        url:
+          type: string
+      required:
+        - conversationId
+        - messageId
+        - channelId
+        - provider
+        - kind
+        - author
+        - text
+      examples:
+        - conversationId: conversation_id
+          messageId: message_id
+          channelId: channel_id
+          provider: bluesky
+          kind: reply
+          author: reader.example.com
+          text: Great news!
+          url: https://bsky.app/profile/reader.example.com/post/3l
+    InboxMessageReceivedEvent:
+      type: object
+      description: Someone replied to or mentioned one of your channels.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: inbox.message_received
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/InboxMessageReceivedData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    PostPartialData:
+      type: object
+      properties:
+        postId:
+          type: string
+        published:
+          type: number
+        failed:
+          type: number
+      required:
+        - postId
+        - published
+        - failed
+      examples:
+        - postId: post_id
+          published: 2
+          failed: 1
+    PostPartialEvent:
+      type: object
+      description: A post published on some channels and failed on others.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: post.partial
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/PostPartialData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    PostMediaReadyData:
+      type: object
+      properties:
+        postId:
+          type: string
+        status:
+          type: string
+      required:
+        - postId
+        - status
+      examples:
+        - postId: post_id
+          status: scheduled
+    PostMediaReadyEvent:
+      type: object
+      description: The files of a post created with mediaAsync were imported and the post was saved as asked.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: post.media_ready
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/PostMediaReadyData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    PostCancelledData:
+      type: object
+      properties:
+        postId:
+          type: string
+        actorId:
+          type: string
+      required:
+        - postId
+      examples:
+        - postId: post_id
+          actorId: user_id
+    PostCancelledEvent:
+      type: object
+      description: A scheduled post was cancelled and taken off the calendar.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: post.cancelled
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/PostCancelledData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    PostRecycledData:
+      type: object
+      properties:
+        postId:
+          type: string
+        originalId:
+          type: string
+        listId:
+          type: string
+        itemId:
+          type: string
+      required:
+        - postId
+      examples:
+        - postId: post_id
+          originalId: original_post_id
+          listId: list_id
+          itemId: item_id
+    PostRecycledEvent:
+      type: object
+      description: A copy of a post was queued by evergreen recycling or a content list.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: post.recycled
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/PostRecycledData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    AnalyticsSyncedData:
+      type: object
+      properties:
+        posts:
+          type: number
+        channels:
+          type: number
+      required:
+        - posts
+        - channels
+      examples:
+        - posts: 120
+          channels: 4
+    AnalyticsSyncedEvent:
+      type: object
+      description: Numbers of the platforms' own posts were refreshed.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: analytics.synced
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/AnalyticsSyncedData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    MediaJobFinishedData:
+      type: object
+      properties:
+        kind:
+          type: string
+        jobId:
+          type: string
+        status:
+          type: string
+        error:
+          type:
+            - string
+            - 'null'
+        mediaIds:
+          type: array
+          items:
+            type: string
+      required:
+        - kind
+        - jobId
+        - status
+        - error
+        - mediaIds
+      examples:
+        - kind: clip
+          jobId: job_id
+          status: done
+          error: null
+          mediaIds:
+            - media_id
+    MediaJobFinishedEvent:
+      type: object
+      description: A media job (watermark, clip, conversion) finished or failed.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: media.job_finished
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/MediaJobFinishedData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    GenerationFinishedData:
+      type: object
+      properties:
+        kind:
+          type: string
+        jobId:
+          type: string
+        status:
+          type: string
+        error:
+          type:
+            - string
+            - 'null'
+        mediaIds:
+          type: array
+          items:
+            type: string
+      required:
+        - kind
+        - jobId
+        - status
+        - error
+        - mediaIds
+      examples:
+        - kind: image
+          jobId: job_id
+          status: done
+          error: null
+          mediaIds:
+            - media_id
+    GenerationFinishedEvent:
+      type: object
+      description: An AI image, voice or video generation finished or failed.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: generation.finished
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/GenerationFinishedData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    ChannelPausedData:
+      type: object
+      properties:
+        channelId:
+          type: string
+        provider:
+          type: string
+        reason:
+          type:
+            - string
+            - 'null'
+        actorId:
+          type: string
+      required:
+        - channelId
+        - provider
+        - reason
+      examples:
+        - channelId: channel_id
+          provider: bluesky
+          reason: Rebranding
+          actorId: user_id
+    ChannelPausedEvent:
+      type: object
+      description: A channel was paused by a member.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: channel.paused
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/ChannelPausedData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    PublishingPausedData:
+      type: object
+      properties:
+        pauseId:
+          type: string
+        clientId:
+          type:
+            - string
+            - 'null'
+        by:
+          type: string
+        reason:
+          type:
+            - string
+            - 'null'
+      required:
+        - pauseId
+        - clientId
+        - by
+        - reason
+      examples:
+        - pauseId: pause_id
+          clientId: client_id
+          by: user_id
+          reason: Holiday
+    PublishingPausedEvent:
+      type: object
+      description: Publishing was paused for the workspace or a client.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: publishing.paused
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/PublishingPausedData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    ReviewReceivedData:
+      type: object
+      properties:
+        channelId:
+          type: string
+        provider:
+          type: string
+        reviewId:
+          type: string
+        author:
+          type: string
+        rating:
+          type: number
+        text:
+          type: string
+        url:
+          type: string
+      required:
+        - channelId
+        - provider
+        - reviewId
+        - author
+        - text
+      examples:
+        - channelId: channel_id
+          provider: google-business
+          reviewId: review_id
+          author: Sam
+          rating: 5
+          text: Lovely service
+          url: https://maps.google.com/?cid=1
+    ReviewReceivedEvent:
+      type: object
+      description: A new review arrived on one of your channels.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: review.received
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/ReviewReceivedData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    MessageReceivedData:
+      type: object
+      properties:
+        conversationId:
+          type: string
+        channelId:
+          type: string
+        provider:
+          type: string
+        threadId:
+          type: string
+        author:
+          type: string
+        text:
+          type: string
+        mediaUrls:
+          type: array
+          items:
+            type: string
+        at:
+          type: string
+      required:
+        - conversationId
+        - channelId
+        - provider
+        - threadId
+        - author
+        - text
+        - mediaUrls
+        - at
+      examples:
+        - conversationId: conversation_id
+          channelId: channel_id
+          provider: instagram
+          threadId: thread_id
+          author: reader
+          text: Is this still available?
+          mediaUrls: []
+          at: '2027-01-04T09:00:00.000Z'
+    MessageReceivedEvent:
+      type: object
+      description: A private message arrived on one of your channels.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: message.received
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/MessageReceivedData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    InboxSpikeData:
+      type: object
+      properties:
+        channelId:
+          type: string
+        count:
+          type: number
+        usual:
+          type: number
+      required:
+        - channelId
+        - count
+        - usual
+      examples:
+        - channelId: channel_id
+          count: 42
+          usual: 9.5
+    InboxSpikeEvent:
+      type: object
+      description: A channel received far more messages than usual this hour.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: inbox.spike
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/InboxSpikeData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    ApprovalReminderData:
+      type: object
+      properties:
+        postId:
+          type: string
+        kind:
+          type: string
+        approverIds:
+          type: array
+          items:
+            type: string
+      required:
+        - postId
+        - kind
+        - approverIds
+      examples:
+        - postId: post_id
+          kind: soon
+          approverIds:
+            - user_id
+    ApprovalReminderEvent:
+      type: object
+      description: A post waiting for approval is close to its time.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: approval.reminder
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/ApprovalReminderData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    QueueLowData:
+      type: object
+      properties:
+        listId:
+          type: string
+        channelId:
+          type: string
+        channel:
+          type: string
+        queued:
+          type: number
+        below:
+          type: number
+      required:
+        - channel
+        - queued
+        - below
+      examples:
+        - listId: list_id
+          channelId: channel_id
+          channel: Company page
+          queued: 2
+          below: 3
+    QueueLowEvent:
+      type: object
+      description: A channel's queue or content list is running low.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: queue.low
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/QueueLowData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    QueueReminderData:
+      type: object
+      properties:
+        channelId:
+          type: string
+        channel:
+          type: string
+        goal: {}
+        published:
+          type: number
+        scheduled:
+          type: number
+        streakWeeks:
+          type: number
+      required:
+        - channelId
+        - channel
+        - goal
+        - published
+        - scheduled
+        - streakWeeks
+      examples:
+        - channelId: channel_id
+          channel: Company page
+          goal: 5
+          published: 2
+          scheduled: 1
+          streakWeeks: 4
+    QueueReminderEvent:
+      type: object
+      description: A channel is behind its weekly posting goal with the week nearly over.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: queue.reminder
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/QueueReminderData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    PublishingResumedData:
+      type: object
+      properties:
+        pauseId:
+          type: string
+        clientId:
+          type:
+            - string
+            - 'null'
+        by:
+          type: string
+        overdue:
+          type: string
+        handled:
+          type: number
+      required:
+        - pauseId
+        - clientId
+        - by
+        - overdue
+        - handled
+      examples:
+        - pauseId: pause_id
+          clientId: null
+          by: user_id
+          overdue: publish_now
+          handled: 3
+    PublishingResumedEvent:
+      type: object
+      description: Publishing was resumed after a pause.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: publishing.resumed
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/PublishingResumedData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    PostReminderDueData:
+      type: object
+      properties:
+        postId:
+          type: string
+        targetId:
+          type: string
+        channelId:
+          type: string
+        clientId:
+          type:
+            - string
+            - 'null'
+        label:
+          type: string
+        userIds:
+          type: array
+          items:
+            type: string
+      required:
+        - postId
+        - targetId
+        - channelId
+        - clientId
+        - label
+        - userIds
+      examples:
+        - postId: post_id
+          targetId: target_id
+          channelId: channel_id
+          clientId: null
+          label: Instagram
+          userIds:
+            - user_id
+    PostReminderDueEvent:
+      type: object
+      description: A post for a reminder-only channel is due to be posted by hand.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: post.reminder_due
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/PostReminderDueData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    CommentMentionedData:
+      type: object
+      properties:
+        actorId:
+          type: string
+        postId:
+          type: string
+        commentId:
+          type: string
+        mentionedIds:
+          type: array
+          items:
+            type: string
+        noteId:
+          type: string
+        userId:
+          type: string
+      required:
+        - actorId
+      examples:
+        - postId: post_id
+          commentId: comment_id
+          mentionedIds:
+            - user_id
+          noteId: note_id
+          userId: user_id
+          actorId: user_id
+    CommentMentionedEvent:
+      type: object
+      description: A member was mentioned in a comment or note.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: comment.mentioned
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/CommentMentionedData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    TaskAssignedData:
+      type: object
+      properties:
+        postId:
+          type: string
+        taskId:
+          type: string
+        assigneeId:
+          type: string
+        actorId:
+          type: string
+      required:
+        - postId
+        - taskId
+        - assigneeId
+        - actorId
+      examples:
+        - postId: post_id
+          taskId: task_id
+          assigneeId: user_id
+          actorId: user_id
+    TaskAssignedEvent:
+      type: object
+      description: A task on a post was assigned to a member.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: task.assigned
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/TaskAssignedData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    XCreditsLowData:
+      type: object
+      properties:
+        left:
+          type: number
+        needed:
+          type: number
+        currency:
+          type: string
+          const: USD
+      required:
+        - left
+        - needed
+        - currency
+      examples:
+        - left: 0.42
+          needed: 1.5
+          currency: USD
+    XCreditsLowEvent:
+      type: object
+      description: The X credits balance is below what the next 7 days of scheduled X posts cost.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: x_credits.low
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/XCreditsLowData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    TargetProcessingData:
+      type: object
+      properties:
+        postId:
+          type: string
+        targetId:
+          type: string
+        channelId:
+          type: string
+        part:
+          type: number
+      required:
+        - postId
+        - targetId
+        - channelId
+        - part
+      examples:
+        - postId: post_id
+          targetId: target_id
+          channelId: channel_id
+          part: 0
+    TargetProcessingEvent:
+      type: object
+      description: A post's video started uploading to one channel.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: target.processing
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/TargetProcessingData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    TargetRetryingData:
+      type: object
+      properties:
+        postId:
+          type: string
+        targetId:
+          type: string
+        channelId:
+          type: string
+        errorCode:
+          type: string
+        retryAt:
+          type: string
+      required:
+        - postId
+        - targetId
+        - channelId
+      examples:
+        - postId: post_id
+          targetId: target_id
+          channelId: channel_id
+          errorCode: platform_quota
+          retryAt: '2027-01-31T18:00:00.000Z'
+    TargetRetryingEvent:
+      type: object
+      description: Publishing to one channel failed and will be tried again.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: target.retrying
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/TargetRetryingData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    TargetStagedData:
+      type: object
+      properties:
+        postId:
+          type: string
+        targetId:
+          type: string
+        channelId:
+          type: string
+        scheduledAt:
+          type: string
+      required:
+        - postId
+        - targetId
+        - channelId
+        - scheduledAt
+      examples:
+        - postId: post_id
+          targetId: target_id
+          channelId: channel_id
+          scheduledAt: '2027-01-31T18:00:00.000Z'
+    TargetStagedEvent:
+      type: object
+      description: A post's video was uploaded ahead of time and goes public at the post's time.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: target.staged
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/TargetStagedData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    TargetSettledData:
+      type: object
+      properties:
+        postId:
+          type: string
+        targetId:
+          type: string
+        channelId:
+          type: string
+        url:
+          type: string
+        remoteId:
+          type: string
+        commentError:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+          required:
+            - code
+            - message
+      required:
+        - postId
+        - targetId
+        - channelId
+      examples:
+        - postId: post_id
+          targetId: target_id
+          channelId: channel_id
+          url: https://www.instagram.com/reel/C1abc/
+          remoteId: '17890000000000000'
+          commentError:
+            code: platform_rejected
+            message: The comment was refused as a duplicate
+    TargetSettledEvent:
+      type: object
+      description: A channel finished processing a published post and its final link is known.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: target.settled
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/TargetSettledData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
+    TargetMetricsData:
+      type: object
+      properties:
+        postId:
+          type: string
+        targetId:
+          type: string
+        channelId:
+          type: string
+        likes:
+          type: number
+        reposts:
+          type: number
+        replies:
+          type: number
+        impressions:
+          type:
+            - number
+            - 'null'
+        clicks:
+          type:
+            - number
+            - 'null'
+        at:
+          type: string
+      required:
+        - postId
+        - targetId
+        - channelId
+        - likes
+        - reposts
+        - replies
+        - impressions
+        - clicks
+        - at
+      examples:
+        - postId: post_id
+          targetId: target_id
+          channelId: channel_id
+          likes: 42
+          reposts: 3
+          replies: 5
+          impressions: 1200
+          clicks: null
+          at: '2027-01-31T18:00:00.000Z'
+    TargetMetricsEvent:
+      type: object
+      description: New numbers arrived for a post published to one channel.
+      properties:
+        id:
+          type: string
+          description: The event's id.
+        type:
+          type: string
+          const: target.metrics
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event happened.
+        organization_id:
+          type: string
+          description: The workspace the event is about.
+        data:
+          $ref: '#/components/schemas/TargetMetricsData'
+      required:
+        - id
+        - type
+        - timestamp
+        - organization_id
+        - data
   responses:
     E400:
       description: The input or the post was refused; `data.reason.code` says why
