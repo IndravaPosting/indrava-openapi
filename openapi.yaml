@@ -19,11 +19,11 @@ info:
 
     Retries: send an `Idempotency-Key` header (or `idempotencyKey` in the body) with `POST /posts` when creating; the same key answers the first post instead of making a second.
 
-    Files: `POST http://localhost:4000/api/v1/media/upload` (also `http://localhost:4000/media/upload`) takes multipart/form-data with one file of up to 100 MB (same bearer, `media:write`; `clientId` as a query parameter or a form field before the file); larger files go through the resumable `http://localhost:4000/media/uploads` (see `POST /media/import`), which also fetches a public URL. Posts take the answer's `id` in `mediaIds`.
+    Files: `POST https://api.indrava.net/api/v1/media/upload` (also `https://api.indrava.net/media/upload`) takes multipart/form-data with one file of up to 100 MB (same bearer, `media:write`; `clientId` as a query parameter or a form field before the file); larger files go through the resumable `https://api.indrava.net/media/uploads` (see `POST /media/import`), which also fetches a public URL. Posts take the answer's `id` in `mediaIds`.
 
     Rotating a key: make the new key with the same scopes, switch your integration to it, check `GET /me` with it, then revoke the old one on the Developers screen. A revoked key stops working within a minute. Keys are shown once and never stored by Indrava.
 
-    The same operations are MCP tools at http://localhost:4000/mcp.
+    The same operations are MCP tools at https://api.indrava.net/mcp.
 servers:
   - url: https://api.indrava.net/api/v1
 security:
@@ -21958,7 +21958,7 @@ paths:
     post:
       operationId: media.importUrl
       summary: Add a file to the media library from a public URL
-      description: 'The answer''s `id` goes into a post part''s `mediaIds`. Images up to 20 MB, videos up to 5120 MB, documents and audio up to 100 MB. To send the bytes yourself, POST multipart/form-data with one file to `http://localhost:4000/api/v1/media/upload` (the same as `http://localhost:4000/media/upload`; same bearer, `media:write`, `clientId` as a query parameter or as a form field before the file) for a file of up to 100 MB in one request. Above that, use the resumable upload: `POST http://localhost:4000/media/uploads` opens a session, `PATCH /media/uploads/{id}` sends 16 MB pieces with `Upload-Offset`, `HEAD` says how far it got, `POST /media/uploads/{id}/complete` files it.'
+      description: 'The answer''s `id` goes into a post part''s `mediaIds`. Images up to 20 MB, videos up to 5120 MB, documents and audio up to 100 MB. To send the bytes yourself, POST multipart/form-data with one file to `https://api.indrava.net/api/v1/media/upload` (the same as `https://api.indrava.net/media/upload`; same bearer, `media:write`, `clientId` as a query parameter or as a form field before the file) for a file of up to 100 MB in one request. Above that, use the resumable upload: `POST https://api.indrava.net/media/uploads` opens a session, `PATCH /media/uploads/{id}` sends 16 MB pieces with `Upload-Offset`, `HEAD` says how far it got, `POST /media/uploads/{id}/complete` files it.'
       tags:
         - Media
       requestBody:
