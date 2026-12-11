@@ -11230,6 +11230,8 @@ paths:
                           type: string
                         captions:
                           type: string
+                includeBroadcast:
+                  type: boolean
                 ignore:
                   type: array
                   maxItems: 5
@@ -12500,6 +12502,8 @@ paths:
                           type: string
                         captions:
                           type: string
+                includeBroadcast:
+                  type: boolean
                 ignore:
                   type: array
                   maxItems: 5
@@ -13503,6 +13507,8 @@ paths:
                                 type: string
                               captions:
                                 type: string
+                      includeBroadcast:
+                        type: boolean
                       ignore:
                         type: array
                         maxItems: 5
