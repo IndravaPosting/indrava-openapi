@@ -11194,6 +11194,42 @@ paths:
                     firstComment:
                       type: string
                       maxLength: 10000
+                channels:
+                  anyOf:
+                    - const: all
+                    - type: array
+                      maxItems: 200
+                      items:
+                        type: string
+                        minLength: 1
+                        maxLength: 200
+                campaign:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                media:
+                  anyOf:
+                    - type: array
+                      maxItems: 20
+                      items:
+                        type: string
+                    - type: object
+                      properties:
+                        video:
+                          type: string
+                        image:
+                          type: string
+                        cover:
+                          type: string
+                        captions:
+                          type: string
+                ignore:
+                  type: array
+                  maxItems: 5
+                  items:
+                    enum:
+                      - media
+                    type: string
                 channelIds:
                   anyOf:
                     - const: all
@@ -11215,7 +11251,6 @@ paths:
                 mediaAsync:
                   type: boolean
               required:
-                - parts
                 - action
       responses:
         '200':
@@ -11234,6 +11269,13 @@ paths:
                   dryRun:
                     const: true
                   problems:
+                    type: array
+                    items:
+                      type: object
+                      propertyNames:
+                        type: string
+                      additionalProperties: {}
+                  channels:
                     type: array
                     items:
                       type: object
@@ -11905,7 +11947,7 @@ paths:
     patch:
       operationId: posts.patch
       summary: Change a post's time, status, settings or attachments
-      description: 'Send only what changes. `scheduledAt` moves the post; `action` is as in `POST /posts` (`draft` takes it off the schedule, `schedule` and `now` need the `posts:publish` scope) and defaults to what the post is now; `targets[].settings` replaces the settings of that channel; `mediaIds` replaces the attachments of the first part and `text` its text. With `targetIds` (ids of the post''s `targets`), `text` and `mediaIds` change only those channels'' copies: each gets a text of its own and the others keep theirs. The channels, tags and client stay as they are. Every check of `POST /posts` applies, and only drafts and scheduled posts can be changed.'
+      description: 'Send only what changes. `scheduledAt` moves the post; `action` is as in `POST /posts` (`draft` takes it off the schedule, `schedule` and `now` need the `posts:publish` scope) and defaults to what the post is now; `targets[].settings` replaces the settings of that channel; `mediaIds` replaces the attachments of the first part and `text` its text. With `targetIds` (ids of the post''s `targets`), `text` and `mediaIds` change only those channels'' copies: each gets a text of its own and the others keep theirs. `copy` and `campaign` work as in `POST /posts`. The channels, tags and client stay as they are. Every check of `POST /posts` applies, and only drafts and scheduled posts can be changed.'
       tags:
         - Posts
       parameters:
@@ -11961,6 +12003,37 @@ paths:
                   maxItems: 100
                   items:
                     type: string
+                copy:
+                  type: object
+                  properties:
+                    headline:
+                      type: string
+                      maxLength: 1000
+                    body:
+                      type: string
+                      maxLength: 100000
+                    short:
+                      type: string
+                      maxLength: 5000
+                    title:
+                      type: string
+                      maxLength: 1000
+                    tags:
+                      type: array
+                      maxItems: 100
+                      items:
+                        type: string
+                        maxLength: 100
+                    link:
+                      type: string
+                      maxLength: 2000
+                    firstComment:
+                      type: string
+                      maxLength: 10000
+                campaign:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
       responses:
         '200':
           description: OK
@@ -12132,7 +12205,7 @@ paths:
     post:
       operationId: posts.validate
       summary: Check a post against each channel's rules without saving it
-      description: 'Returns every reason the post could not be scheduled as it is (length, media, follow-up parts, required settings, a disabled channel, X credits: `x_credits_exhausted`, whose `params` carry `creditsNeeded` and `creditsLeft` in US dollars), per channel and part. Entries with a `severity` (`warning`, `info`) never block: `youtube_quota_exhausted` (params `resetsAt`) says YouTube''s daily upload allowance is used up and the video waits for the reset; for an Instagram reel they carry `coverPreviewUrl`, the frame (or image) Instagram will use as the cover, with `cover_preview` when one was chosen, `cover_defaults_to_first_frame` when none was and `cover_frame_blank` when the frame is black or flat. A list with no entry lacking `severity` means `POST /posts` would accept it. With `preview`, `utm_applied` lists each link as written (`from`) and the address it goes out to (`to`, with its UTM tags); a link that will be shortened also has `shortened: true` and `short`, the short link as the preview shows it, `<host>/l/•••••••` on the host it will publish on (the slug is made when the post publishes), and the preview text carries that same stand-in.'
+      description: 'Returns every reason the post could not be scheduled as it is (length, media, follow-up parts, required settings, a disabled channel, X credits: `x_credits_exhausted`, whose `params` carry `creditsNeeded` and `creditsLeft` in US dollars), per channel and part. Entries with a `severity` (`warning`, `info`) never block: `youtube_quota_exhausted` (params `resetsAt`) says YouTube''s daily upload allowance is used up and the video waits for the reset; for an Instagram reel they carry `coverPreviewUrl`, the frame (or image) Instagram will use as the cover, with `cover_preview` when one was chosen, `cover_defaults_to_first_frame` when none was and `cover_frame_blank` when the frame is black or flat. A list with no entry lacking `severity` means `POST /posts` would accept it. A warning the same on several channels is one entry with `channels` (names) and `channelIds`. The body may name channels by word (`channels`: `"all"` or words; a word matching several channels is refused with 400), send `copy` or `media` instead of `parts`, `campaign` (the UTM campaign of every target that sets none) and `ignore: ["media"]` to skip media presence checks. Without `preview` the answer is that list; with `preview: true` it is `{problems, channels}`, `channels` holding one entry per channel as it will publish: `channelId`, `provider`, `name`, `text`, `title`, `parts`, `links` (`original`, `tagged`, `short`), `firstComment`, `pin`, `settings` with `sources` (where each setting came from), its own `warnings` and `errors`, and `preview` (how the post card draws it). `copy_field_unused`, `link_dropped` and `link_not_shortened` are warnings. With `preview`, `utm_applied` is one entry per link: as written (`from`) and the address it goes out to (`to`, with its UTM tags); a link that will be shortened also has `shortened: true` and `short`, the short link as the preview shows it, `<host>/l/•••••••` on the host it will publish on (the slug is made when the post publishes), and the preview text carries that same stand-in.'
       tags:
         - Posts
       requestBody:
@@ -12389,6 +12462,42 @@ paths:
                     firstComment:
                       type: string
                       maxLength: 10000
+                channels:
+                  anyOf:
+                    - const: all
+                    - type: array
+                      maxItems: 200
+                      items:
+                        type: string
+                        minLength: 1
+                        maxLength: 200
+                campaign:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                media:
+                  anyOf:
+                    - type: array
+                      maxItems: 20
+                      items:
+                        type: string
+                    - type: object
+                      properties:
+                        video:
+                          type: string
+                        image:
+                          type: string
+                        cover:
+                          type: string
+                        captions:
+                          type: string
+                ignore:
+                  type: array
+                  maxItems: 5
+                  items:
+                    enum:
+                      - media
+                    type: string
                 channelIds:
                   anyOf:
                     - const: all
@@ -12405,189 +12514,348 @@ paths:
                     type: string
                 preview:
                   type: boolean
-              required:
-                - parts
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  type: object
-                  properties:
-                    channelId:
-                      type:
-                        - string
-                        - 'null'
-                    part:
-                      type: number
-                    field:
-                      type: string
-                    message:
-                      type: string
-                    code:
-                      type: string
-                    params:
-                      type: object
-                      propertyNames:
-                        type: string
-                      additionalProperties:
-                        type:
-                          - string
-                          - number
-                    severity:
-                      type: string
-                      enum:
-                        - error
-                        - warning
-                        - info
-                    coverPreviewUrl:
-                      type: string
-                    preview:
+                anyOf:
+                  - type: array
+                    items:
                       type: object
                       properties:
-                        format:
+                        channelId:
+                          type:
+                            - string
+                            - 'null'
+                        part:
+                          type: number
+                        field:
+                          type: string
+                        message:
+                          type: string
+                        code:
+                          type: string
+                        params:
+                          type: object
+                          propertyNames:
+                            type: string
+                          additionalProperties: {}
+                        severity:
                           type: string
                           enum:
-                            - post
-                            - reel
-                            - story
-                            - short
-                            - video
-                            - carousel
-                            - article
-                            - thread
-                            - pin
-                            - event
-                            - offer
-                            - poll
-                        layout:
+                            - error
+                            - warning
+                            - info
+                        coverPreviewUrl:
                           type: string
-                        title:
-                          type: string
-                        parts:
-                          type: array
-                          items:
-                            type: object
-                            properties:
-                              text:
-                                type: string
-                              folded:
-                                type: number
-                              over:
-                                type: number
-                              delayMinutes:
-                                type: number
-                              media:
-                                type: array
-                                items:
-                                  type: object
-                                  properties:
-                                    mediaId:
-                                      type: string
-                                    aspect:
-                                      type: number
-                                    crop:
-                                      type: object
-                                      properties:
-                                        x:
-                                          type: number
-                                        'y':
-                                          type: number
-                                        w:
-                                          type: number
-                                        h:
-                                          type: number
-                                      required:
-                                        - x
-                                        - 'y'
-                                        - w
-                                        - h
-                                      additionalProperties: false
-                                    kind:
-                                      type: string
-                                      enum:
-                                        - image
-                                        - video
-                                  required:
-                                    - mediaId
-                                    - aspect
-                                    - kind
-                                  additionalProperties: false
-                            required:
-                              - text
-                              - media
-                            additionalProperties: false
-                        cover:
-                          type: object
-                          properties:
-                            atMs:
-                              anyOf:
-                                - type: number
-                                - type: string
-                                  const: auto
-                            mediaId:
-                              type: string
-                            url:
-                              type: string
-                            blank:
-                              type: boolean
-                          required:
-                            - atMs
-                          additionalProperties: false
-                        link:
-                          type: object
-                          properties:
-                            url:
-                              type: string
-                            card:
-                              type: object
-                              properties:
-                                url:
-                                  type: string
-                                title:
-                                  type: string
-                                description:
-                                  type: string
-                                image:
-                                  type: string
-                                siteName:
-                                  type: string
-                              required:
-                                - url
-                                - title
-                                - description
-                              additionalProperties: false
-                          required:
-                            - url
-                          additionalProperties: false
-                        firstComment:
-                          type: string
-                        badges:
+                        channels:
                           type: array
                           items:
                             type: string
-                            enum:
-                              - unlisted
-                              - private
-                              - followers
-                              - draft
-                              - paid_partnership
-                              - ai_generated
-                              - made_for_kids
-                              - content_warning
+                        channelIds:
+                          type: array
+                          items:
+                            type: string
                       required:
-                        - format
-                        - layout
-                        - parts
-                        - badges
-                      additionalProperties: false
-                  required:
-                    - channelId
-                    - message
-                  additionalProperties: false
+                        - channelId
+                        - message
+                      additionalProperties: {}
+                  - type: object
+                    properties:
+                      problems:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            channelId:
+                              type:
+                                - string
+                                - 'null'
+                            part:
+                              type: number
+                            field:
+                              type: string
+                            message:
+                              type: string
+                            code:
+                              type: string
+                            params:
+                              type: object
+                              propertyNames:
+                                type: string
+                              additionalProperties: {}
+                            severity:
+                              type: string
+                              enum:
+                                - error
+                                - warning
+                                - info
+                            coverPreviewUrl:
+                              type: string
+                            channels:
+                              type: array
+                              items:
+                                type: string
+                            channelIds:
+                              type: array
+                              items:
+                                type: string
+                          required:
+                            - channelId
+                            - message
+                          additionalProperties: {}
+                      channels:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            channelId:
+                              type: string
+                            provider:
+                              type: string
+                            name:
+                              type: string
+                            text:
+                              type: string
+                            title:
+                              type:
+                                - string
+                                - 'null'
+                            parts:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                  delayMinutes:
+                                    type: number
+                                  text:
+                                    type: string
+                                required:
+                                  - kind
+                                  - delayMinutes
+                                  - text
+                                additionalProperties: false
+                            links:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  original:
+                                    type: string
+                                  tagged:
+                                    type: string
+                                  short:
+                                    type:
+                                      - string
+                                      - 'null'
+                                required:
+                                  - original
+                                  - tagged
+                                  - short
+                                additionalProperties: false
+                            firstComment:
+                              type:
+                                - string
+                                - 'null'
+                            pin:
+                              type: object
+                              properties:
+                                requested:
+                                  type: boolean
+                                supported:
+                                  type: boolean
+                              required:
+                                - requested
+                                - supported
+                              additionalProperties: false
+                            settings:
+                              type: object
+                              propertyNames:
+                                type: string
+                              additionalProperties: {}
+                            sources:
+                              type: object
+                              propertyNames:
+                                type: string
+                              additionalProperties:
+                                type: string
+                            warnings:
+                              type: array
+                              items:
+                                type: object
+                                propertyNames:
+                                  type: string
+                                additionalProperties: {}
+                            errors:
+                              type: array
+                              items:
+                                type: object
+                                propertyNames:
+                                  type: string
+                                additionalProperties: {}
+                            preview:
+                              type: object
+                              properties:
+                                format:
+                                  type: string
+                                  enum:
+                                    - post
+                                    - reel
+                                    - story
+                                    - short
+                                    - video
+                                    - carousel
+                                    - article
+                                    - thread
+                                    - pin
+                                    - event
+                                    - offer
+                                    - poll
+                                layout:
+                                  type: string
+                                title:
+                                  type: string
+                                parts:
+                                  type: array
+                                  items:
+                                    type: object
+                                    properties:
+                                      text:
+                                        type: string
+                                      folded:
+                                        type: number
+                                      over:
+                                        type: number
+                                      delayMinutes:
+                                        type: number
+                                      media:
+                                        type: array
+                                        items:
+                                          type: object
+                                          properties:
+                                            mediaId:
+                                              type: string
+                                            aspect:
+                                              type: number
+                                            crop:
+                                              type: object
+                                              properties:
+                                                x:
+                                                  type: number
+                                                'y':
+                                                  type: number
+                                                w:
+                                                  type: number
+                                                h:
+                                                  type: number
+                                              required:
+                                                - x
+                                                - 'y'
+                                                - w
+                                                - h
+                                              additionalProperties: false
+                                            kind:
+                                              type: string
+                                              enum:
+                                                - image
+                                                - video
+                                          required:
+                                            - mediaId
+                                            - aspect
+                                            - kind
+                                          additionalProperties: false
+                                    required:
+                                      - text
+                                      - media
+                                    additionalProperties: false
+                                cover:
+                                  type: object
+                                  properties:
+                                    atMs:
+                                      anyOf:
+                                        - type: number
+                                        - type: string
+                                          const: auto
+                                    mediaId:
+                                      type: string
+                                    url:
+                                      type: string
+                                    blank:
+                                      type: boolean
+                                  required:
+                                    - atMs
+                                  additionalProperties: false
+                                link:
+                                  type: object
+                                  properties:
+                                    url:
+                                      type: string
+                                    card:
+                                      type: object
+                                      properties:
+                                        url:
+                                          type: string
+                                        title:
+                                          type: string
+                                        description:
+                                          type: string
+                                        image:
+                                          type: string
+                                        siteName:
+                                          type: string
+                                      required:
+                                        - url
+                                        - title
+                                        - description
+                                      additionalProperties: false
+                                  required:
+                                    - url
+                                  additionalProperties: false
+                                firstComment:
+                                  type: string
+                                badges:
+                                  type: array
+                                  items:
+                                    type: string
+                                    enum:
+                                      - unlisted
+                                      - private
+                                      - followers
+                                      - draft
+                                      - paid_partnership
+                                      - ai_generated
+                                      - made_for_kids
+                                      - content_warning
+                              required:
+                                - format
+                                - layout
+                                - parts
+                                - badges
+                              additionalProperties: false
+                          required:
+                            - channelId
+                            - provider
+                            - name
+                            - text
+                            - title
+                            - parts
+                            - links
+                            - firstComment
+                            - pin
+                            - settings
+                            - sources
+                            - warnings
+                            - errors
+                            - preview
+                          additionalProperties: false
+                    required:
+                      - problems
+                      - channels
+                    additionalProperties: false
         '400':
           $ref: '#/components/responses/E400'
         '401':
@@ -13187,6 +13455,42 @@ paths:
                           firstComment:
                             type: string
                             maxLength: 10000
+                      channels:
+                        anyOf:
+                          - const: all
+                          - type: array
+                            maxItems: 200
+                            items:
+                              type: string
+                              minLength: 1
+                              maxLength: 200
+                      campaign:
+                        type: string
+                        minLength: 1
+                        maxLength: 200
+                      media:
+                        anyOf:
+                          - type: array
+                            maxItems: 20
+                            items:
+                              type: string
+                          - type: object
+                            properties:
+                              video:
+                                type: string
+                              image:
+                                type: string
+                              cover:
+                                type: string
+                              captions:
+                                type: string
+                      ignore:
+                        type: array
+                        maxItems: 5
+                        items:
+                          enum:
+                            - media
+                          type: string
                       channelIds:
                         anyOf:
                           - const: all
@@ -13208,7 +13512,6 @@ paths:
                       mediaAsync:
                         type: boolean
                     required:
-                      - parts
                       - action
               required:
                 - posts
@@ -18526,7 +18829,7 @@ paths:
     patch:
       operationId: links.updateSettings
       summary: Change the workspace's link settings
-      description: 'Only the fields sent change. `shorten: true` turns short links on for every post (off by default; a post''s `standard.links.shorten` or a target''s `settings.links.shorten` still decides for itself, and X is never shortened). `ask: true` with it makes the composer ask before each post with links. `shortenerId`: a connected shortener''s id, or null for Indrava''s own.'
+      description: 'Only the fields sent change. `shorten: true` turns short links on for every post (off by default; a post''s `standard.links.shorten` or a target''s `settings.links.shorten` still decides for itself). `shortenOnX: true` (off by default) shortens X links too, through whichever shortener applies: t.co still wraps them, this is for your own click counts. `ask: true` with it makes the composer ask before each post with links. `shortenerId`: a connected shortener''s id, or null for Indrava''s own. UTM values may hold placeholders: `{platform}` (the provider id, e.g. `linkedin`), `{channel}` (the channel''s handle, else its name, as a slug), `{campaign}` (the post''s campaign: its own `utm.campaign`, else its attached campaign''s UTM value or name), `{postId}`; `{provider}`, `{post_id}` and `{date}` (YYYY-MM-DD) still work. Any other `{name}` is refused (400 `unknown_placeholder`).'
       tags:
         - Links
       requestBody:
@@ -18537,6 +18840,8 @@ paths:
               type: object
               properties:
                 shorten:
+                  type: boolean
+                shortenOnX:
                   type: boolean
                 ask:
                   type: boolean
@@ -18595,7 +18900,7 @@ paths:
     put:
       operationId: links.setChannelUtm
       summary: Set or clear one channel's UTM template
-      description: '`utm: null` removes it, so the channel follows the workspace''s template.'
+      description: '`utm: null` removes it, so the channel follows the workspace''s template. UTM values may hold placeholders: `{platform}` (the provider id, e.g. `linkedin`), `{channel}` (the channel''s handle, else its name, as a slug), `{campaign}` (the post''s campaign: its own `utm.campaign`, else its attached campaign''s UTM value or name), `{postId}`; `{provider}`, `{post_id}` and `{date}` (YYYY-MM-DD) still work. Any other `{name}` is refused (400 `unknown_placeholder`).'
       tags:
         - Links
       parameters:
@@ -18647,6 +18952,391 @@ paths:
                 required:
                   - ok
                 additionalProperties: false
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '402':
+          $ref: '#/components/responses/E402'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+  /links/channels/utm:
+    put:
+      operationId: links.setManyChannelUtm
+      summary: Set the UTM template of many channels
+      description: '`targets`: `"all"` (every channel in your scope) or `{ channelIds?, providers? }` (either matches). `mode`: `replace` (default; `utm: null` removes the templates) or `merge` (keys sent replace the same keys, others stay). Answers each channel''s resulting template. UTM values may hold placeholders: `{platform}` (the provider id, e.g. `linkedin`), `{channel}` (the channel''s handle, else its name, as a slug), `{campaign}` (the post''s campaign: its own `utm.campaign`, else its attached campaign''s UTM value or name), `{postId}`; `{provider}`, `{post_id}` and `{date}` (YYYY-MM-DD) still work. Any other `{name}` is refused (400 `unknown_placeholder`).'
+      tags:
+        - Links
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                targets:
+                  anyOf:
+                    - const: all
+                    - type: object
+                      properties:
+                        channelIds:
+                          type: array
+                          maxItems: 1000
+                          items:
+                            type: string
+                        providers:
+                          type: array
+                          maxItems: 100
+                          items:
+                            type: string
+                utm:
+                  anyOf:
+                    - type: object
+                      properties:
+                        source:
+                          type: string
+                          maxLength: 200
+                        medium:
+                          type: string
+                          maxLength: 200
+                        campaign:
+                          type: string
+                          maxLength: 200
+                        term:
+                          type: string
+                          maxLength: 200
+                        content:
+                          type: string
+                          maxLength: 200
+                    - type: 'null'
+                mode:
+                  enum:
+                    - replace
+                    - merge
+                  type: string
+                  default: replace
+              required:
+                - targets
+                - utm
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    channelId:
+                      type: string
+                    utm:
+                      anyOf:
+                        - type: object
+                          properties:
+                            source:
+                              type: string
+                              maxLength: 200
+                            medium:
+                              type: string
+                              maxLength: 200
+                            campaign:
+                              type: string
+                              maxLength: 200
+                            term:
+                              type: string
+                              maxLength: 200
+                            content:
+                              type: string
+                              maxLength: 200
+                        - type: 'null'
+                  required:
+                    - channelId
+                    - utm
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '402':
+          $ref: '#/components/responses/E402'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+  /links/utm/resolve:
+    get:
+      operationId: links.resolveUtm
+      summary: The UTM tags one channel's links would get
+      description: 'Layers the built-in defaults (`source` `{platform}`, `medium` `social`), the workspace''s template, the channel''s and the post''s (`campaign`, when given) and fills the placeholders. `sources` says per tag which layer won: `default`, `workspace`, `channel` or `post`. `{postId}` stays as written (no post yet). Empty when nothing names a UTM value: tagging is opt-in.'
+      tags:
+        - Links
+      parameters:
+        - name: channelId
+          in: query
+          required: true
+          schema:
+            type: string
+          allowEmptyValue: true
+          allowReserved: true
+        - name: campaign
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+          allowEmptyValue: true
+          allowReserved: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  utm:
+                    type: object
+                    properties:
+                      source:
+                        type: string
+                        maxLength: 200
+                      medium:
+                        type: string
+                        maxLength: 200
+                      campaign:
+                        type: string
+                        maxLength: 200
+                      term:
+                        type: string
+                        maxLength: 200
+                      content:
+                        type: string
+                        maxLength: 200
+                  sources:
+                    type: object
+                    propertyNames:
+                      type: string
+                    additionalProperties:
+                      enum:
+                        - default
+                        - workspace
+                        - channel
+                        - post
+                      type: string
+                required:
+                  - utm
+                  - sources
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+  /links/presets:
+    get:
+      operationId: links.presets
+      summary: List the link presets
+      description: Built-in bundles of link and template settings, applied with `POST /links/presets/{name}/apply`.
+      tags:
+        - Links
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                    description:
+                      type: string
+                    params:
+                      type: object
+                      propertyNames:
+                        type: string
+                      additionalProperties:
+                        type: string
+                  required:
+                    - name
+                    - description
+                    - params
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+  /links/presets/{name}/apply:
+    post:
+      operationId: links.applyPreset
+      summary: Apply a link preset
+      description: '`link-in-first-comment`: for every targeted channel, its template (its own, else the platform''s built-in one) loses `{link}` from the text (other text, the title and any first comment of its own stay) and gets `firstCommentDelayMinutes`. The link then goes in the first comment: the post''s own `copy.firstComment` when it has one (write `{link}` in it to place the link), else the link alone. Channels whose platform takes no comments keep `{link}` in the text and come back with `applied: false, reason: "no_comments"`. Then the workspace''s `shorten` (and `shortenOnX` when sent) is set and its UTM template gets `source` (`{platform}` unless `utmSource` names a value) and `medium`. Answers what changed: the workspace settings and, per channel, the template before and after.'
+      tags:
+        - Links
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            enum:
+              - link-in-first-comment
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                delayMinutes:
+                  type: integer
+                  minimum: 0
+                  maximum: 60
+                  default: 0
+                shorten:
+                  type: boolean
+                  default: true
+                shortenOnX:
+                  type: boolean
+                utmSource:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  default: platform
+                utmMedium:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  default: social
+                channels:
+                  anyOf:
+                    - const: all
+                    - type: object
+                      properties:
+                        channelIds:
+                          type: array
+                          maxItems: 1000
+                          items:
+                            type: string
+                        providers:
+                          type: array
+                          maxItems: 100
+                          items:
+                            type: string
+                  default: all
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  workspace:
+                    type: object
+                    properties:
+                      shorten:
+                        type: boolean
+                      shortenOnX:
+                        type: boolean
+                      utm:
+                        type: object
+                        properties:
+                          source:
+                            type: string
+                            maxLength: 200
+                          medium:
+                            type: string
+                            maxLength: 200
+                          campaign:
+                            type: string
+                            maxLength: 200
+                          term:
+                            type: string
+                            maxLength: 200
+                          content:
+                            type: string
+                            maxLength: 200
+                    required:
+                      - shorten
+                      - utm
+                  channels:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        channelId:
+                          type: string
+                        provider:
+                          type: string
+                        applied:
+                          type: boolean
+                        reason:
+                          const: no_comments
+                        before:
+                          type: object
+                          properties:
+                            text:
+                              type: string
+                            firstComment:
+                              type: string
+                          required:
+                            - text
+                            - firstComment
+                        after:
+                          type: object
+                          properties:
+                            text:
+                              anyOf:
+                                - type: string
+                                - type: 'null'
+                            title:
+                              anyOf:
+                                - type: string
+                                - type: 'null'
+                            firstComment:
+                              anyOf:
+                                - type: string
+                                - type: 'null'
+                            settings:
+                              type: object
+                              propertyNames:
+                                type: string
+                              additionalProperties: {}
+                          required:
+                            - text
+                            - title
+                            - firstComment
+                            - settings
+                      required:
+                        - channelId
+                        - provider
+                        - applied
+                        - before
+                required:
+                  - workspace
+                  - channels
         '400':
           $ref: '#/components/responses/E400'
         '401':
@@ -62760,7 +63450,7 @@ paths:
     get:
       operationId: channelTemplates.get
       summary: Get a channel's post template
-      description: 'How a post''s `copy` becomes this channel''s text, title, first comment and settings. `null` when the channel has none (the built-in one for its platform applies). Placeholders: `{headline}` `{body}` `{short}` `{title}` `{tags}` (comma list) `{link}` `{hashtags}` (`#tag` each, letters, digits and underscores only); anything else is literal text.'
+      description: 'How a post''s `copy` becomes this channel''s text, title, first comment and settings. `source: "channel"`: the channel''s own; `source: "default"`: none is set and this is the platform''s built-in one (shown for a copy without title, short or first comment). Placeholders: `{headline}` `{body}` `{short}` `{title}` `{tags}` (comma list) `{link}` `{hashtags}` (`#tag` each, letters, digits and underscores only); any other `{name}` is refused (400 `unknown_placeholder`), other text is literal.'
       tags:
         - Channels
       parameters:
@@ -62775,32 +63465,36 @@ paths:
           content:
             application/json:
               schema:
-                anyOf:
-                  - type: object
-                    properties:
-                      text:
-                        anyOf:
-                          - type: string
-                          - type: 'null'
-                      title:
-                        anyOf:
-                          - type: string
-                          - type: 'null'
-                      firstComment:
-                        anyOf:
-                          - type: string
-                          - type: 'null'
-                      settings:
-                        type: object
-                        propertyNames:
-                          type: string
-                        additionalProperties: {}
-                    required:
-                      - text
-                      - title
-                      - firstComment
-                      - settings
-                  - type: 'null'
+                type: object
+                properties:
+                  text:
+                    anyOf:
+                      - type: string
+                      - type: 'null'
+                  title:
+                    anyOf:
+                      - type: string
+                      - type: 'null'
+                  firstComment:
+                    anyOf:
+                      - type: string
+                      - type: 'null'
+                  settings:
+                    type: object
+                    propertyNames:
+                      type: string
+                    additionalProperties: {}
+                  source:
+                    enum:
+                      - channel
+                      - default
+                    type: string
+                required:
+                  - text
+                  - title
+                  - firstComment
+                  - settings
+                  - source
         '400':
           $ref: '#/components/responses/E400'
         '401':
@@ -62814,7 +63508,7 @@ paths:
     put:
       operationId: channelTemplates.save
       summary: Set a channel's post template
-      description: 'Replaces the template. A post sent with `copy` takes its text, title and first comment from it; `settings` fill what the post leaves out. A target''s own `parts` and `settings` still win. Placeholders: `{headline}` `{body}` `{short}` `{title}` `{tags}` (comma list) `{link}` `{hashtags}` (`#tag` each, letters, digits and underscores only); anything else is literal text.'
+      description: 'Replaces the template. A post sent with `copy` takes its text, title and first comment from it; `settings` fill what the post leaves out. A target''s own `parts` and `settings` still win. Read-only fields of the GET answer (`source`, `createdAt`, `updatedAt`) are ignored, so it can be sent back as is. Placeholders: `{headline}` `{body}` `{short}` `{title}` `{tags}` (comma list) `{link}` `{hashtags}` (`#tag` each, letters, digits and underscores only); any other `{name}` is refused (400 `unknown_placeholder`), other text is literal.'
       tags:
         - Channels
       parameters:
@@ -62850,6 +63544,9 @@ paths:
                   propertyNames:
                     type: string
                   additionalProperties: {}
+                createdAt: {}
+                updatedAt: {}
+                source: {}
       responses:
         '200':
           description: OK
@@ -62875,11 +63572,109 @@ paths:
                     propertyNames:
                       type: string
                     additionalProperties: {}
+                  source:
+                    enum:
+                      - channel
+                      - default
+                    type: string
                 required:
                   - text
                   - title
                   - firstComment
                   - settings
+                  - source
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '402':
+          $ref: '#/components/responses/E402'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+    patch:
+      operationId: channelTemplates.patch
+      summary: Change part of a channel's post template
+      description: 'Only the fields sent change (`null` or "" clears one); `settings` are merged key by key. Placeholders: `{headline}` `{body}` `{short}` `{title}` `{tags}` (comma list) `{link}` `{hashtags}` (`#tag` each, letters, digits and underscores only); any other `{name}` is refused (400 `unknown_placeholder`), other text is literal.'
+      tags:
+        - Channels
+      parameters:
+        - name: channelId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                text:
+                  anyOf:
+                    - type: string
+                      maxLength: 100000
+                    - type: 'null'
+                title:
+                  anyOf:
+                    - type: string
+                      maxLength: 1000
+                    - type: 'null'
+                firstComment:
+                  anyOf:
+                    - type: string
+                      maxLength: 10000
+                    - type: 'null'
+                settings:
+                  type: object
+                  propertyNames:
+                    type: string
+                  additionalProperties: {}
+                createdAt: {}
+                updatedAt: {}
+                source: {}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  text:
+                    anyOf:
+                      - type: string
+                      - type: 'null'
+                  title:
+                    anyOf:
+                      - type: string
+                      - type: 'null'
+                  firstComment:
+                    anyOf:
+                      - type: string
+                      - type: 'null'
+                  settings:
+                    type: object
+                    propertyNames:
+                      type: string
+                    additionalProperties: {}
+                  source:
+                    enum:
+                      - channel
+                      - default
+                    type: string
+                required:
+                  - text
+                  - title
+                  - firstComment
+                  - settings
+                  - source
         '400':
           $ref: '#/components/responses/E400'
         '401':
@@ -62918,6 +63713,197 @@ paths:
                     type: boolean
                 required:
                   - ok
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '402':
+          $ref: '#/components/responses/E402'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+  /channels/templates:
+    get:
+      operationId: channelTemplates.list
+      summary: List every channel's post template
+      description: 'One entry per channel in your scope, each with `source` (`channel` or `default`, as `GET /channels/{channelId}/template`). Placeholders: `{headline}` `{body}` `{short}` `{title}` `{tags}` (comma list) `{link}` `{hashtags}` (`#tag` each, letters, digits and underscores only); any other `{name}` is refused (400 `unknown_placeholder`), other text is literal.'
+      tags:
+        - Channels
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    text:
+                      anyOf:
+                        - type: string
+                        - type: 'null'
+                    title:
+                      anyOf:
+                        - type: string
+                        - type: 'null'
+                    firstComment:
+                      anyOf:
+                        - type: string
+                        - type: 'null'
+                    settings:
+                      type: object
+                      propertyNames:
+                        type: string
+                      additionalProperties: {}
+                    source:
+                      enum:
+                        - channel
+                        - default
+                      type: string
+                    channelId:
+                      type: string
+                    provider:
+                      type: string
+                    name:
+                      type: string
+                  required:
+                    - text
+                    - title
+                    - firstComment
+                    - settings
+                    - source
+                    - channelId
+                    - provider
+                    - name
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+    put:
+      operationId: channelTemplates.saveMany
+      summary: Set the post template of many channels
+      description: '`targets`: `"all"` (every channel in your scope) or `{ channelIds?, providers? }` (either matches). `mode`: `replace` (default) or `merge` (as PATCH). Answers one result per channel: `ok` with the template, or the `error` that channel got (an unknown setting for its platform, say). Placeholders: `{headline}` `{body}` `{short}` `{title}` `{tags}` (comma list) `{link}` `{hashtags}` (`#tag` each, letters, digits and underscores only); any other `{name}` is refused (400 `unknown_placeholder`), other text is literal.'
+      tags:
+        - Channels
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                targets:
+                  anyOf:
+                    - const: all
+                    - type: object
+                      properties:
+                        channelIds:
+                          type: array
+                          maxItems: 1000
+                          items:
+                            type: string
+                        providers:
+                          type: array
+                          maxItems: 100
+                          items:
+                            type: string
+                template:
+                  type: object
+                  properties:
+                    text:
+                      anyOf:
+                        - type: string
+                          maxLength: 100000
+                        - type: 'null'
+                    title:
+                      anyOf:
+                        - type: string
+                          maxLength: 1000
+                        - type: 'null'
+                    firstComment:
+                      anyOf:
+                        - type: string
+                          maxLength: 10000
+                        - type: 'null'
+                    settings:
+                      type: object
+                      propertyNames:
+                        type: string
+                      additionalProperties: {}
+                    createdAt: {}
+                    updatedAt: {}
+                    source: {}
+                mode:
+                  enum:
+                    - replace
+                    - merge
+                  type: string
+                  default: replace
+              required:
+                - targets
+                - template
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    channelId:
+                      type: string
+                    ok:
+                      type: boolean
+                    template:
+                      type: object
+                      properties:
+                        text:
+                          anyOf:
+                            - type: string
+                            - type: 'null'
+                        title:
+                          anyOf:
+                            - type: string
+                            - type: 'null'
+                        firstComment:
+                          anyOf:
+                            - type: string
+                            - type: 'null'
+                        settings:
+                          type: object
+                          propertyNames:
+                            type: string
+                          additionalProperties: {}
+                        source:
+                          enum:
+                            - channel
+                            - default
+                          type: string
+                      required:
+                        - text
+                        - title
+                        - firstComment
+                        - settings
+                        - source
+                    error:
+                      type: string
+                  required:
+                    - channelId
+                    - ok
         '400':
           $ref: '#/components/responses/E400'
         '401':
